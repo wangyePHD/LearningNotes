@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LoopRes 的计算预算</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f8fafc; color: #172f45; font: 15px/1.45 system-ui, sans-serif; }
+    main { max-width: 760px; margin: auto; padding: 16px; }
+    label { display: block; font-weight: 600; }
+    input { display: block; width: 100%; margin: 8px 0 12px; accent-color: #2171ad; }
+    .blocks { display: flex; gap: 2px; }
+    .blocks span { flex-basis: 0; min-width: 0; border-radius: 4px; padding: 3px 0; background: #2875b7; color: #fff; text-align: center; font-size: 12px; }
+    .blocks span:first-child, .blocks span:last-child { background: #64748b; }
+    dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 8px; }
+    dl div { padding: 6px 8px; border: 1px solid #dbe5f0; border-radius: 8px; background: #fff; }
+    dt, small { color: #475569; font-size: 13px; }
+    dd { margin: 0; font-size: 18px; font-weight: 700; }
+    p { margin: 8px 0 4px; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <main>
+    <label for="loop">Core 执行次数：<output id="n" for="loop">3</output></label>
+    <input id="loop" type="range" min="1" max="9" value="3" step="1">
+    <div id="bars" class="blocks" aria-hidden="true"></div>
+    <div aria-live="polite">
+      <dl>
+        <div><dt>独立层数</dt><dd>28</dd></div>
+        <div><dt>有效深度</dt><dd id="depth">56</dd></div>
+        <div><dt>相对预算</dt><dd id="ratio">2×</dd></div>
+      </dl>
+      <p id="formula">7 + 14 × 3 + 7 = 56</p>
+    </div>
+    <small>蓝色 Core 均共享参数；预算为层执行次数近似，不代表实际延迟。</small>
+  </main>
+  <script>
+    const slider = document.getElementById('loop');
+    const bars = document.getElementById('bars');
+    function update() {
+      const count = slider.valueAsNumber;
+      const depth = 7 + 14 * count + 7;
+      document.getElementById('n').value = count;
+      document.getElementById('depth').textContent = depth;
+      document.getElementById('ratio').textContent = `${(count + 1) / 2}×`;
+      document.getElementById('formula').textContent = `7 + 14 × ${count} + 7 = ${depth}`;
+      bars.replaceChildren(...[7, ...Array(count).fill(14), 7].map(layers => {
+        const bar = document.createElement('span');
+        bar.style.flexGrow = layers;
+        bar.textContent = layers;
+        return bar;
+      }));
+    }
+    slider.addEventListener('input', update);
+    update();
+  </script>
+</body>
+</html>
