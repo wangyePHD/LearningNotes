@@ -10,7 +10,7 @@ models: ['LoopRes']
 import { withBase } from 'vitepress'
 </script>
 
-# LoopRes 论文学习笔记（01–03）
+# LoopRes 论文学习笔记（01–04）
 
 **论文：** Unlocking the Power of Loops in Pretrained LLMs with Loop Residuals\
 **论文链接：** <https://arxiv.org/abs/2611.31094>\
@@ -180,6 +180,142 @@ Query 是直接学的，按内容生成的 Key 则要等网络特征变化才会
 **核心动机：模型实际多算了几轮，不等于它有效地用了这几轮。**
 
 *参考：LoopRes §2.3 和 Figure 2。Query 范数和路径权重是诊断线索，不能直接当作各轮的因果贡献。*
+
+## 04｜Kimi Attention Residuals（AttnRes）
+
+原论文：[Attention Residuals](https://arxiv.org/abs/2603.15031)，Kimi Team，2026 年 3 月 16 日。
+
+这是理解 LoopRes 的基础。先记一句：**普通残差把历史特征全部相加，AttnRes 让当前层挑自己需要的历史特征。**
+
+### 1. 传统 Residual Connection 的问题
+
+传统残差连接是 $h_{i+1}=h_i+F_i(h_i)$。设第 1 层输入 $h_1$ 就是初始 Embedding $h_0$，$v_i=F_i(h_i)$ 是第 $i$ 层新产生的特征。计算第 4 层之前，输入就是：
+
+$$
+h_4=h_0+v_1+v_2+v_3
+$$
+
+**所有历史特征的系数都是 1。** 网络变深后，残差流的幅值可能持续增长，单层新增特征相对没那么显眼；固定求和也不能按当前需求选择历史特征。这就是笔记里说的 **PreNorm Dilution（预归一化稀释）** 问题。
+
+### 2. AttnRes 的核心思想
+
+把固定求和改成动态加权：
+
+$$
+h_4=\alpha_0 h_0+\alpha_1v_1+\alpha_2v_2+\alpha_3v_3
+$$
+
+所有 $\alpha$ 由 Attention 算出，加起来等于 1。例如，第 4 层需要第 2 层的特征，可以给它分配 **60%** 的权重（教学示例）。**这里的 Attention 沿网络深度走，不是在不同 Token 之间做 Attention。**
+
+### 3. Q、K、V 分别来自哪里？
+
+| 变量 | 普通 Self-Attention | AttnRes |
+| --- | --- | --- |
+| Query | 输入特征经过 $W_Q$ 投影 | 当前层直接学习的向量 |
+| Key | 输入特征经过 $W_K$ 投影 | 历史特征经过 RMSNorm |
+| Value | 输入特征经过 $W_V$ 投影 | 历史特征本身 |
+| Attention 的维度 | Token 维度 | 网络深度维度 |
+
+以隐藏维度 `4096` 为例，当前层的 Query 可以直接定义为：
+
+```python
+self.query = nn.Parameter(torch.zeros(4096))
+```
+
+可以把它理解成**当前层想从历史里找什么**。Query 对不同输入相同，但 Key 随历史特征内容变化，所以最终权重仍然会变。
+
+### 4. 计算过程与数值演示
+
+| 步骤 | 计算 | 直观理解 |
+| --- | --- | --- |
+| 1. 收集 Value | $V=[v_0,v_1,v_2,v_3]$，其中 $v_0=h_0$ | 拿到可选的历史特征 |
+| 2. 构造 Key | $k_i=\operatorname{RMSNorm}(v_i)$ | 用归一化后的特征做匹配 |
+| 3. 算权重 | $s_i=q^\top k_i$，$\alpha_i=\exp(s_i)/\sum_j\exp(s_j)$ | 打分，再沿历史来源做 Softmax |
+| 4. 融合 | $h_4=\sum_{i=0}^{3}\alpha_i v_i$ | 按权重加权原始 Value |
+
+下面把特征简化成二维，直接调节 QK 点积得到的分数。初始分数为 `[0.5, 1.0, 2.5, 0.5]`，对应权重约为 `[9.1%, 14.9%, 66.9%, 9.1%]`，融合结果为 **`[2.488, 3.099]`**。
+
+<p><a :href="withBase('/loopres-attnres-demo.html')" target="_blank" rel="noopener noreferrer">在新标签页打开 AttnRes 计算模拟器</a></p>
+
+<iframe
+  :src="withBase('/loopres-attnres-demo.html')"
+  title="AttnRes 计算模拟器：分数、权重与融合结果"
+  loading="lazy"
+  sandbox="allow-scripts"
+  style="display: block; width: 100%; height: 380px; border: 1px solid var(--vp-c-divider); border-radius: 12px;"
+></iframe>
+
+整个过程可微，不需要额外监督 Attention 权重。
+
+### 5. Tensor Shape：Softmax 沿哪一维？
+
+以 `B=2`、`N=1024`、`D=4096`、历史特征数量 `S=4` 为例：
+
+| Tensor | Shape |
+| --- | --- |
+| Query | `[4096]` |
+| Keys、Values | `[4, 2, 1024, 4096]` |
+| Attention Scores、Weights | `[4, 2, 1024]` |
+| Output | `[2, 1024, 4096]` |
+
+```python
+# values: [S, B, N, D]；query: [D]
+keys = rmsnorm(values)
+scores = torch.einsum("d,sbnd->sbn", query, keys)
+weights = scores.softmax(dim=0)  # 在历史特征 S 上归一化，不是在 Token 维 N 上
+output = torch.einsum("sbn,sbnd->bnd", weights, values)
+```
+
+**每个 Token 都可以独立挑选自己需要的历史层特征。**
+
+### 6. Full AttnRes 和 Block AttnRes
+
+**Full AttnRes** 把每层输出都当成独立历史来源。48 层都这样访问此前特征，保存和传输的开销会增大。**Block AttnRes** 则把多层先汇总：例如 8 层分成两组，每组 4 层，8 份特征聚合成 2 个已完成的 Block 特征。
+
+$$
+\begin{aligned}
+b_1&=v_1+v_2+v_3+v_4 \\
+b_2&=v_5+v_6+v_7+v_8
+\end{aligned}
+$$
+
+这样就不必把每层输出都单独存下来传给后续层。
+
+### 7. Partial Sum：当前 Block 还没算完怎么办？
+
+LoopRes 采用的是 **Block AttnRes**。假设每 4 层一组，现在要算 **Layer 7**：第一个 Block 已经完成，当前 Block 只做完了 Layer 5 和 6，Layer 7 和 8 的输出还不存在。可用的历史来源是：
+
+$$
+V=[h_0,b_1,b_2^{\mathrm{partial}}],\qquad b_2^{\mathrm{partial}}=v_5+v_6
+$$
+
+也就是说，除了 **初始 Embedding** 和 **已完成的 Block**，当前 Block 已经算出来的部分也能用，不必等它算完。上面按 Layer 举例；Attention 和 FFN 子层也可以分别参与聚合。
+
+### 8. 怎么训练？
+
+仍用语言模型的 **Cross-Entropy Loss**。同一个 Loss 一起更新 Transformer、AttnRes 的 Query 和 Key 归一化参数，不需要额外的 Loss。
+
+Query 零初始化时，所有 $q^\top k_i=0$，所以初始权重均为 $1/S$。随后模型逐渐学会关注不同的历史特征。**均匀加权是取平均，不等于传统残差求和**，所以不能认为零初始化就能完全保持预训练模型的行为。
+
+### 9. 总结
+
+| 概念 | 记住什么 |
+| --- | --- |
+| Traditional Residual | 历史特征固定求和 |
+| Full AttnRes | 对历史层特征动态加权 |
+| Block AttnRes | 先聚合历史层，降低存储与通信开销 |
+| Partial Sum | 当前 Block 没算完，已算出的部分也能用 |
+| Learnable Query | 学当前层想从历史里找什么 |
+
+### 10. 接到 LoopRes 的下一部分
+
+同一个 Block 在不同 Loop 中共享参数，特征可能很像。仅靠 Content Key，Query 对两轮的打分也可能接近：
+
+$$
+q^\top\operatorname{RMSNorm}(v_A^{(1)})\approx q^\top\operatorname{RMSNorm}(v_A^{(2)})
+$$
+
+这就接到下一节：**Loop-aware Key** 怎么区分不同轮次，**Residual Window** 怎么控制可访问的历史来源，再看它们的参数、公式、Tensor Shape 和代码。
 
 ---
 01–02 整理自前两次学习讨论及用户提供的 Figure 1；示意结构、计算例子和伪代码用于教学，不是原论文图或官方实现。尚未重新核验论文全文及代码版本。
