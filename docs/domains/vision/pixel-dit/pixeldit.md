@@ -353,3 +353,85 @@ loss = loss_diff + 0.5 * loss_repa
 | 文生图 `512×512`、`1024×1024` | GenEval：`533` 条 prompt；DPG-Bench：`1065` 条 prompt | 默认 `4.5` | Shift 跟随对应分辨率的训练设置：`3.0` / `4.0` |
 
 **推理采样：** 两类任务都用 BF16 的 **FlowDPMSolver**（Rectified Flow 下改造的 DPMSolver++）；默认 **ImageNet `100` 步，文生图 `25` 步**。
+
+### 4.2–4.5 实验结果：3 个主战场 + 1 组核心消融
+
+#### 一、ImageNet 类条件生成（Table 1、2、15）
+
+**想证明什么：** 像素空间模型也能做到表内领先的 gFID、较快收敛，单次前向算力和潜在扩散在同一量级。
+
+- **$256\times256$（Table 1）：** PixelDiT-XL（797M）训 **320 epochs** 得到 **gFID 1.61**，优于 PixelFlow（1.98）、PixNerd（1.93）和 JiT-G（1.82，2B 参数）；**80 epochs** 时已到 **2.36**。
+- **$512\times512$（Table 2）：** **gFID 1.81**，是表中像素模型的最佳 gFID，也优于潜在扩散模型 REPA（2.08）。
+- **单次前向算力（Table 15）：** 在 $256\times256$ 下是 **311 GFLOPs**，与表中潜在扩散模型的 **238–292 GFLOPs** 在同一量级。
+
+![Table 1：ImageNet 256×256 类条件生成对比](./experiments/table01-imagenet256.png)
+
+*[Table 1 · arXiv v2 PDF 第 5 页](https://arxiv.org/pdf/2511.20645v2#page=5)*
+
+![Table 2：ImageNet 512×512 类条件生成对比](./experiments/table02-imagenet512.png)
+
+*[Table 2 · arXiv v2 PDF 第 6 页](https://arxiv.org/pdf/2511.20645v2#page=6)*
+
+<details>
+<summary>展开 Table 15：单次前向算力对照</summary>
+
+![Table 15：ImageNet 256×256 单次前向 GFLOPs 对比](./experiments/table15-compute-comparison.png)
+
+*[Table 15 · arXiv v2 PDF 第 17 页](https://arxiv.org/pdf/2511.20645v2#page=17)*
+
+</details>
+
+#### 二、文生图 T2I（Table 4）
+
+**想证明什么：** 纯像素架构可以扩到 $1024\times1024$，用 **1.3B** 参数在画质评测和吞吐量上保持竞争力。
+
+- **$512\times512$：** **GenEval 0.78 / DPG 83.7**，吞吐量 **1.07 samples/s**；这三项都高于表中的 PixelFlow 和 PixNerd。
+- **$1024\times1024$：** **GenEval 0.74 / DPG 83.5**。GenEval 高于 12B 的 FLUX-dev 和 DALL-E 3（均为 0.67）；DPG 与 DALL-E 3 持平，略低于 FLUX-dev（84.0）。按表中口径，吞吐量是 **0.33 vs. 0.04 samples/s**（PixelDiT vs. FLUX-dev）。
+
+![Table 4：512 与 1024 分辨率的 GenEval、DPG 和吞吐量对比](./experiments/table04-text-to-image.png)
+
+*[Table 4 · arXiv v2 PDF 第 7 页](https://arxiv.org/pdf/2511.20645v2#page=7)*
+
+#### 三、图像编辑保细节（§4.4、Figure 1b、Table 14）
+
+**想证明什么：** 不用 VAE，可以避免编辑前的重建损失，更好地保留未编辑区域的细节。
+
+- **Figure 1b：** 用 FlowEdit 把自行车改成摩托车。看背景墙的小字：FLUX 和 SD3 单独做 VAE 重建时，小字就已经变形；PixelDiT 在完成编辑的同时保留了更多背景细节。
+- **Table 14：** 在 **281 个 FlowEdit 样本**上，只统计编辑框外的背景。PixelDiT 的背景 MSE 约为 FLUX 的 **1/6**（**0.0015 vs. 0.0091**）。
+
+![Figure 1b：自行车改摩托车，比较小字在编辑和 VAE 重建后的变化](./experiments/fig01b-flowedit.png)
+
+*[Figure 1b · arXiv v2 PDF 第 1 页](https://arxiv.org/pdf/2511.20645v2#page=1)*
+
+![Table 14：281 个 FlowEdit 样本的背景保真对比](./experiments/table14-background-preservation.png)
+
+*[Table 14 · arXiv v2 PDF 第 16 页](https://arxiv.org/pdf/2511.20645v2#page=16)*
+
+#### 四、核心消融（Table 5、6、Figure 5）
+
+**1. 组件递增（Table 5，80 epochs）**
+
+朴素 DiT/16 **9.84** → 加 RoPE/RMSNorm **8.53** → 双层架构 + Patch-wise AdaLN、但无 Compaction **OOM** → 加 Token Compaction **3.50** → 换成 **Pixel-wise AdaLN，2.36**。数值是 gFID，越低越好。
+
+![Table 5：核心组件递增消融，与 Figure 3 的 A、B、C 对应](./experiments/table05-core-components.png)
+
+*[Table 5 · arXiv v2 PDF 第 8 页](https://arxiv.org/pdf/2511.20645v2#page=8)*
+
+**2. 为什么不能省掉 Compaction 或像素路径的 Attention（Table 6）**
+
+- **去掉 Compaction：** 从 **311** 飙到 **82,247 GFLOPs**，并且训练 OOM。
+- **直接删掉像素路径的 Attention：** 80 epochs 的 FID 从 **2.36** 退化到 **2.56**。省掉交互不等于实现同等画质的低成本交互。
+
+![Table 6：移除 Compaction 或像素路径 Attention 的对比](./experiments/table06-token-compaction.png)
+
+*[Table 6 · arXiv v2 PDF 第 9 页](https://arxiv.org/pdf/2511.20645v2#page=9)*
+
+**3. Patch Size 与模型规模（Figure 5）**
+
+看 **Figure 5(a)**：B 模型用小 Patch 的收益明显；到了 **XL**，$p=8$ 和 $p=16$ 的 gFID 曲线差距几乎消失，所以 XL 默认用算力代价更低的 **$p=16$**。
+
+![Figure 5：Patch 尺寸和模型规模如何影响收敛](./experiments/fig05-patch-and-model-size.png)
+
+*[Figure 5 · arXiv v2 PDF 第 8 页](https://arxiv.org/pdf/2511.20645v2#page=8)*
+
+**延伸：** [附录 G：Empirical Insights and Failed Attempts（PDF 第 17–19 页）](https://arxiv.org/pdf/2511.20645v2#page=17)记录了 DCT 调制、Haar 小波、未超过速度预测的 x-prediction，以及去掉 REPA 后训练发散的尝试。
