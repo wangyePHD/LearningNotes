@@ -58,6 +58,34 @@ import { withBase } from 'vitepress'
 
 ## Section 3 方法：全局理解
 
+### 3.1 Dual-level DiT Architecture
+
+**核心思想：** 把图像生成拆成「先定大局、再修细节」两级流水线，让语义推理在低分辨率网格上快速完成，减轻像素级计算的负担。
+
+![PixelDiT 论文 Figure 2：左侧为双层总体架构，右侧为 PiT Block 的内部结构](./pixeldit-fig02-architecture.png)
+
+*来源：Yongsheng Yu et al., PixelDiT，[arXiv v2 PDF 第 3 页，Figure 2](https://arxiv.org/pdf/2511.20645v2#page=3)，保留原图与图注。*
+
+#### 一、双层分工
+
+**Patch-level 路径（$N$ 层 DiT Block）—— 抓全局语义**
+
+- 将输入图像切成大块（Patch），在短序列上做全局交互。
+- 通过时间步与类别构成的全局条件进行统一调制，所有 Patch 共享同一套调制参数。
+- **输出：** 提炼好的全局语义特征（结合时间步），作为「指导信号」传给下一级。
+
+**Pixel-level 路径（$M$ 层 PiT Block）—— 修局部纹理**
+
+- 直接在逐像素级别处理图像，接收来自 Patch 路径的语义指导信号。
+- 专门负责恢复高频纹理与精细边缘，并生成最终输出。
+
+#### 二、为什么这样设计有效？（Design Notes）
+
+- **大 Patch 提速：** 细节精修交给 Pixel 路径，Patch 路径可以使用更大的 Patch 尺寸，大幅缩短序列长度、加快推理速度。
+- **小维度省算力：** Pixel 路径虽然要处理密集的像素，但只需要极小的隐藏维度（远小于 Patch 路径），保证逐像素计算依然高效。
+
+### 交互动图
+
 <p><a :href="withBase('/pixeldit-architecture.html')" target="_blank" rel="noopener noreferrer">在新标签页打开交互动图</a></p>
 
 <iframe
