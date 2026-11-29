@@ -281,6 +281,10 @@ x = x + gate_a * delta
 
 </details>
 
+### 3.3 PixelDiT for Text-to-Image Generation
+
+**文字只进 Patch 路径，Pixel 路径不用改。** 提示词先由冻结的 Gemma-2 编成文本 token，再和图像的 Patch token 一起进入 MM-DiT，让文本信息融入 Patch 的语义特征。Pixel 路径还是用这些语义特征和时间步来修细节，不直接接收文本 token。简单说：**文字告诉 Patch 路径画什么，Patch 路径再指导 Pixel 路径怎么修细节。**
+
 ### 交互动图
 
 <p><a :href="withBase('/pixeldit-architecture.html')" target="_blank" rel="noopener noreferrer">在新标签页打开交互动图</a></p>
