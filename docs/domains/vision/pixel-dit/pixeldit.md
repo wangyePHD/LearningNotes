@@ -248,6 +248,39 @@ x = x + gate_f * ffn(h)
 
 源码对照：[`PiTBlock.forward()`：展开参数、切六组、应用逐像素调制](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/pixeldit_c2i.py#L138-L168)。
 
+#### Pixel Token Compaction
+
+**每个 Patch 先派一个「代表」跟全图其他 Patch 交流，再把交流结果分回块里的每个像素。** 这样需要做全局 Attention 的不是全图每个像素，而是每个 Patch 的代表。对照 [Figure 2 右半图](https://arxiv.org/pdf/2511.20645v2#page=3)，只看中间三个框：**Linear Compress → MHSA → Linear Expand**。
+
+1. **压缩：** 把一个 Patch 内的像素特征拼接起来，用一层可学习的 `Linear` 变成一个 token。这个 token 来自 **像素路径的当前特征**，不是上一节用来指导像素的 Patch 语义 token。
+2. **交流：** 全图每个 Patch 一个 token，它们之间做全局 Attention。以 `256×256` 的图、`16×16` 的 Patch 为例，Attention 只看 **256 个 token**，而不是 **65,536 个像素 token**。缩短的是 Attention 的序列长度。
+3. **展开：** 再用一层 `Linear` 把每个代表的结果拆成 `16×16` 份，给块内每个像素各一份更新。更新通过**残差**加回原来的像素特征，所以展开不需要从代表 token 里重建原来的像素。
+
+<details>
+<summary>展开逐行源码对照</summary>
+
+```python
+# 示意代码：h 是经过 Pixel-wise AdaLN 的像素特征。
+# [B*L, p*p, D_pix]：每个 Patch 仍有 p*p 个像素 token。
+flat = h.reshape(B * L, p * p * D_pix)          # 拼接块内像素特征，不是取平均
+
+# 学习如何汇总一个 Patch：p*p*D_pix → D_attn。
+reps = compress_to_attn(flat).reshape(B, L, D_attn)
+
+# 全图的 L 个代表做 Attention；pos_comp 对应 Patch 网格。
+updated = attention(reps, pos_comp)            # [B, L, D_attn]
+
+# 学习如何把一份交流结果分给块内每个像素：D_attn → p*p*D_pix。
+delta = expand_from_attn(updated).reshape(B * L, p * p, D_pix)
+
+# 默认 AdaLN 路径：原像素特征 x 走残差，gate_a 决定各像素加回多少。
+x = x + gate_a * delta
+```
+
+源码对照：[`PiTBlock.__init__()` 的两层线性投影](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/pixeldit_c2i.py#L109-L121)、[`PiTBlock.forward()` 的压缩、Attention、展开和残差](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/pixeldit_c2i.py#L152-L167)。
+
+</details>
+
 ### 交互动图
 
 <p><a :href="withBase('/pixeldit-architecture.html')" target="_blank" rel="noopener noreferrer">在新标签页打开交互动图</a></p>
