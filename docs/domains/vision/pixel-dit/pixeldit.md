@@ -296,3 +296,40 @@ x = x + gate_a * delta
   sandbox="allow-scripts"
   style="display: block; width: 100%; height: 660px; border: 1px solid var(--vp-c-divider); border-radius: 12px;"
 ></iframe>
+
+## Section 4 实验
+
+### 4.1 Implementation Details
+
+两条训练路线都先在较低分辨率训练，再微调到较高分辨率：**ImageNet `256 → 512`，文生图 `512 → 1024`**。[论文 §4.1（PDF 第 6–7 页）](https://arxiv.org/pdf/2511.20645v2#page=6)
+
+#### 类别条件生成（ImageNet）
+
+- **模型与数据：** PixelDiT-XL，隐藏维度 `1152`，Patch / Pixel 路径分别 `26 / 4` 层。按 DiT 的设置在 ImageNet-1K 上训练；论文描述使用 [41] 的工具把图像缩放到 `512×512`，并采用 ADM 预处理流程。
+- **共同设置：** logit-normal 采样、EMA 衰减 `0.9999`、AdamW（β = `0.9, 0.999`）、batch size `256`、BF16 混合精度。REPA 对齐用 Patch 路径**第 8 个 block**，权重 `λ_repa = 0.5`。
+
+| 训练分辨率 | 训练安排 | 学习率 | 梯度裁剪 |
+| --- | --- | --- | --- |
+| `256×256` | 先训练；第 `320` epoch 的 checkpoint 用于下一阶段 | 前 `160` epochs：`1e-4`；之后 `1e-5` | 起初 `1.0`，之后 `0.5` |
+| `512×512` | 从上面的 `256×256` checkpoint 微调 `530` epochs | `1e-5` | `0.5` |
+
+#### 文生图（PixelDiT-T2I）
+
+- **模型与数据：** Gemma-2 文本编码器，Patch 路径用 MM-DiT。隐藏维度 `1536`，Patch / Pixel 路径分别 `14 / 2` 层。数据是约 **2,600 万**对 `1024²` 分辨率量级的图文样本，包含不同宽高比。
+- **共同设置：** 两阶段均用 AdamW 和论文 [3] 的 shifting 策略；论文在 `512×512` 预训练处给出的 AdamW β 为 `0.9, 0.999`。
+
+| 训练分辨率 | 训练安排 | 学习率 | Batch size | Shift α | 梯度裁剪 |
+| --- | --- | --- | --- | --- | --- |
+| `512×512` | 从零预训练 `400K` 步 | `1e-4` | `1024` | `3.0` | `0.5` |
+| `1024×1024` | 接着微调 `100K` 步 | `2e-5` | `768` | `4.0` | `0.1` |
+
+#### 评估与推理
+
+| 评估对象 | 评估样本与指标 | Guidance scale | Guidance 生效区间 / Shift |
+| --- | --- | --- | --- |
+| ImageNet `256×256` · `80` epoch checkpoint | 按 ADM 口径，用 `50K` 样本报告 gFID、sFID、Inception Score、Precision / Recall | `3.25` | `[0.1, 1.0]` |
+| ImageNet `256×256` · 其余评估默认 | 同上 | `2.75` | `[0.1, 0.9]` |
+| ImageNet `512×512` | 同上 | `3.5` | `[0.1, 1.0]` |
+| 文生图 `512×512`、`1024×1024` | GenEval：`533` 条 prompt；DPG-Bench：`1065` 条 prompt | 默认 `4.5` | Shift 跟随对应分辨率的训练设置：`3.0` / `4.0` |
+
+**推理采样：** 两类任务都用 BF16 的 **FlowDPMSolver**（Rectified Flow 下改造的 DPMSolver++）；默认 **ImageNet `100` 步，文生图 `25` 步**。
