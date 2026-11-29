@@ -194,6 +194,60 @@ pos = torch.exp(1j * angles)       # [L, d/2]，每个因子旋转一对实数�
 
 </details>
 
+### 3.2 Pixel Transformer Block
+
+**PiT Block 可以理解成「拿着 Patch 给的指导，逐像素修图」。** 它用 **Pixel-wise AdaLN** 决定同一个 Patch 里的每个像素怎么更新；但如果让全图像素直接做 Attention，就会太贵，所以它先把每个 Patch 的像素临时压成一个 token，做完全图 Attention 再展开回像素。这后一件事叫 **Pixel Token Compaction**。
+
+#### Pixel-wise AdaLN Modulation
+
+![PixelDiT Figure 3：全局共享、Patch 内共享、逐像素调制三种方式](./pixeldit-fig03-adaln.png)
+
+*来源：Yongsheng Yu et al., PixelDiT，[arXiv v2 PDF 第 4 页，Figure 3](https://arxiv.org/pdf/2511.20645v2#page=4)，保留原图与图注。*
+
+**读图 3 时，只看一件事：谁共用一套调制参数？**
+
+| 图中方案 | 调制参数怎么分 |
+| --- | --- |
+| **A · Global** | 整张图只用一套。 |
+| **B · Patch-wise** | 每个 Patch 有自己的一套，但块内所有像素都复制这一套。 |
+| **C · Pixel-wise（本文）** | 还是每个 Patch 提供一个语义 token，但它一次生成 $p^2$ 套参数，块内每个像素位置取自己那一套。 |
+
+**B 和 C 的差别不在输入，而在输出。** 两者都用同一个 Patch 的语义 token；B 把一套参数复制给所有像素，C 直接为各个像素位置生成参数。比如 `16×16` 的 Patch，C 会为这 **256 个像素位置**各留一套参数。图 C 把这一步标为 `MLP`；论文式（7）和[公开实现](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/pixeldit_c2i.py#L125-L127)具体用的是一层线性投影 `Linear`，不是给每个像素单独建一层网络。
+
+**源码怎么把参数分到每个像素？**
+
+[`PixelTokenEmbedder.forward()`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/pixeldit_c2i.py#L74-L92) 先把每个像素投影成一个 token，再按 Patch 分组。像前面的 Patch 编号一样，块内像素也是**从左到右、从上到下**：`pixel_idx = 块内行号 × p + 块内列号`。因此，`x` 的某个像素位置和 `params` 的同一个位置就能直接对上。
+
+```python
+# 示意代码：对应 PiTBlock.forward 的默认六组参数路径。
+# x: [B*L, p*p, D_pix]，每个 Patch 有 p*p 个像素 token。
+# s_cond: [B*L, D]，每个 Patch 有一个语义 token。
+
+# 对每个 Patch，一次生成它所有像素的调制参数，不做 repeat。
+flat_params = adaln_projection(s_cond)              # [B*L, p*p*6*D_pix]
+
+# 展开像素维：params[g, i] 就配给第 g 个 Patch 的第 i 个像素。
+params = flat_params.reshape(B * L, p * p, 6 * D_pix)
+
+# 沿最后一维切六组：Attention、FFN 各一套 shift / scale / gate。
+shift_a, scale_a, gate_a, shift_f, scale_f, gate_f = params.chunk(6, dim=-1)
+
+# Attention 前：每个像素先归一化，再用自己的 scale / shift 调整特征。
+h = rmsnorm1(x) * (1 + scale_a) + shift_a
+
+# Attention 内部的压缩和展开先略过；结果已回到逐像素的形状。
+attn_pixels = compact_attend_expand(h)
+
+# 每个像素用自己的 gate 决定 Attention 的更新加回多少。
+x = x + gate_a * attn_pixels
+
+# FFN 同理：用它自己的 scale / shift 调输入，用 gate 控制加回量。
+h = rmsnorm2(x) * (1 + scale_f) + shift_f
+x = x + gate_f * ffn(h)
+```
+
+源码对照：[`PiTBlock.forward()`：展开参数、切六组、应用逐像素调制](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/pixeldit_c2i.py#L138-L168)。
+
 ### 交互动图
 
 <p><a :href="withBase('/pixeldit-architecture.html')" target="_blank" rel="noopener noreferrer">在新标签页打开交互动图</a></p>
