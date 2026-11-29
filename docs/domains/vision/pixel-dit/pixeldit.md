@@ -88,33 +88,59 @@ import { withBase } from 'vitepress'
 
 官方仓库：[NVlabs/PixelDiT](https://github.com/NVlabs/PixelDiT)。这里看的是论文 §3.1 最直接对应的**类别条件生成版**：[`PixDiT.forward()`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/pixeldit_c2i.py#L249-L265) 和 [`AugmentedDiTBlock`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/pixeldit_c2i.py#L22-L38)。
 
-**从带噪图像到语义条件**
+**从带噪图像到语义条件（逐行注释）**
 
 ```python
-# 示意代码：常规 forward 路径
+# 步长等于块大小，切出 L 个不重叠的 p×p Patch：[B, L, C*p*p]。
+# ImageNet-256 XL 用 p=16，每张图得到 16×16=256 个 Patch。
 patches = unfold(x, kernel_size=p, stride=p).transpose(1, 2)
-s = patch_projection(patches)          # [B, L, C*p*p] → [B, L, D]
 
-t_emb = timestep_embedding(t)          # [B, 1, D]
-y_emb = class_embedding(y)             # [B, 1, D]
-c = silu(t_emb + y_emb)
+# 每个 Patch 线性投影为一个 token：[B, L, C*p*p] → [B, L, D]。
+s = patch_projection(patches)
 
+# 在 Patch 网格上计算 2D RoPE，供各层 Attention 使用。
+pos = patch_grid_rope(H // p, W // p)
+
+# 时间步嵌入与类别嵌入各自保留一个长度为 1 的 token 维。
+t_emb = timestep_embedding(t)  # [B, 1, D]：当前去噪时间步
+y_emb = class_embedding(y)     # [B, 1, D]：图像类别
+c = silu(t_emb + y_emb)         # [B, 1, D]：整张图共享的调制条件
+
+# N 层 DiT 都接收同一个 c，但各层有自己的 AdaLN 投影。
 for block in patch_blocks:
-    s = block(s, c, pos)                # [B, L, D] → [B, L, D]
+    # Patch 之间通过 Attention 交互；输出仍是每个 Patch 一个 token。
+    s = block(s, c, pos)        # [B, L, D] → [B, L, D]
 
+# 论文写 s_cond = s_N + t；实现中相加后还过一次 SiLU。
+# 合并 batch 和 Patch 维后，每行仍对应一个 Patch，交给 PiT 调制像素。
 s_cond = silu(s + t_emb).reshape(B * L, D)
 ```
 
-- **切块与投影：** `unfold` 的步长等于块大小，Patch 不重叠；[`PatchTokenEmbedder`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/modules.py#L258-L275) 再把每块线性投影为一个 token。官方 [ImageNet-256 XL 配置](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/c2i/configs/pix256_xl.yaml#L48-L57) 用 `p=16`，所以每张图只用 **256 个 Patch token** 做全局交互。
-- **语义交接：** 交给 Pixel 路径的不是单个全局向量，每个 Patch 都有自己的语义 token。论文写的是 $s_{\mathrm{cond}}=s_N+t$；公开实现相加后还过了一次 **SiLU**，再展平成 `[B*L, D]` 交给 PiT。
+源码对照：[`PatchTokenEmbedder`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/modules.py#L258-L275)、[ImageNet-256 XL 配置](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/c2i/configs/pix256_xl.yaml#L48-L57)。
 
-**一个 Patch DiT Block 做什么？**
+**一个 Patch DiT Block 内部（逐行注释）**
 
-- **Attention 分支：** RMSNorm → AdaLN → 2D RoPE Attention → 门控残差。
-- **FFN 分支：** RMSNorm → AdaLN → FFN → 门控残差。
-- `adaLN_modulation(c)` 一次生成六组参数：两个分支各有一组 shift、scale、gate。其中 [`apply_adaln`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/modules.py#L59-L60) 实际做的是 `x * (1 + scale) + shift`。
+```python
+# 当前层由全局条件 c 生成六组参数：[B, 1, D] → [B, 1, 6*D]。
+params = adaln_projection(c)
 
-**关键区别：** 同一张图、同一层内，所有 Patch 共享这套调制参数；不同层各有自己的调制投影。**调制参数全局共享，语义 token 仍逐 Patch 保留**，因此能为后续的逐像素处理提供位置相关的指导。
+# Attention 和 FFN 各一组 shift、scale、gate，每组为 [B, 1, D]。
+shift_a, scale_a, gate_a, shift_f, scale_f, gate_f = params.chunk(6, dim=-1)
+
+# Attention 分支：先做 RMSNorm，再把 AdaLN 调制广播给 L 个 Patch。
+h = rmsnorm1(s)
+h = h * (1 + scale_a) + shift_a  # apply_adaln：各 Patch 用同一套参数
+h = rotary_attention(h, pos)     # 用 2D RoPE 做 Patch 间的全局 Attention
+s = s + gate_a * h               # 门控后加回原来的语义 token
+
+# FFN 分支：对 Attention 更新后的 token 再做归一化与调制。
+h = rmsnorm2(s)
+h = h * (1 + scale_f) + shift_f  # FFN 用自己的 shift 和 scale
+h = ffn(h)                       # 逐 token 更新特征
+s = s + gate_f * h               # 门控残差；各 Patch 的语义 token 仍独立保留
+```
+
+源码对照：[`AugmentedDiTBlock.forward()`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/pixeldit_c2i.py#L34-L38)、[`apply_adaln`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/modules.py#L59-L60)。以上两段均为对照源码的示意代码。
 
 ### 交互动图
 
