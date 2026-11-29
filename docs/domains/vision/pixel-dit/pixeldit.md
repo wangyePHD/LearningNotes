@@ -285,6 +285,26 @@ x = x + gate_a * delta
 
 **文字只进 Patch 路径，Pixel 路径不用改。** 提示词先由冻结的 Gemma-2 编成文本 token，再和图像的 Patch token 一起进入 MM-DiT，让文本信息融入 Patch 的语义特征。Pixel 路径还是用这些语义特征和时间步来修细节，不直接接收文本 token。简单说：**文字告诉 Patch 路径画什么，Patch 路径再指导 Pixel 路径怎么修细节。**
 
+### 3.4 Training Objectives
+
+**训练损失示意代码**
+
+```python
+# 1. 前向传播：同时拿到最终预测的速度场，以及 Patch 路径第 8 层的中间特征
+v_pred, mid_feat = model(x_t, t, y)           # v_pred: [B, 3, H, W], mid_feat: [B, L, D]
+
+# 2. Rectified Flow 速度匹配损失 (Eq. 8)
+loss_diff = F.mse_loss(v_pred, v_target)
+
+# 3. REPA 特征对齐损失 (对齐冻结的 DINOv2)
+with torch.no_grad():
+    dino_feat = frozen_dinov2(x_clean)        # [B, L, D_dino]
+loss_repa = repa_cosine_loss(proj(mid_feat), dino_feat)
+
+# 4. 总损失
+loss = loss_diff + 0.5 * loss_repa
+```
+
 ### 交互动图
 
 <p><a :href="withBase('/pixeldit-architecture.html')" target="_blank" rel="noopener noreferrer">在新标签页打开交互动图</a></p>
