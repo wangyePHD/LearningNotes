@@ -84,6 +84,38 @@ import { withBase } from 'vitepress'
 - **大 Patch 提速：** 细节精修交给 Pixel 路径，Patch 路径可以使用更大的 Patch 尺寸，大幅缩短序列长度、加快推理速度。
 - **小维度省算力：** Pixel 路径虽然要处理密集的像素，但只需要极小的隐藏维度（远小于 Patch 路径），保证逐像素计算依然高效。
 
+#### 三、Patch-level 核心代码
+
+官方仓库：[NVlabs/PixelDiT](https://github.com/NVlabs/PixelDiT)。这里看的是论文 §3.1 最直接对应的**类别条件生成版**：[`PixDiT.forward()`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/pixeldit_c2i.py#L249-L265) 和 [`AugmentedDiTBlock`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/pixeldit_c2i.py#L22-L38)。
+
+**从带噪图像到语义条件**
+
+```python
+# 示意代码：常规 forward 路径
+patches = unfold(x, kernel_size=p, stride=p).transpose(1, 2)
+s = patch_projection(patches)          # [B, L, C*p*p] → [B, L, D]
+
+t_emb = timestep_embedding(t)          # [B, 1, D]
+y_emb = class_embedding(y)             # [B, 1, D]
+c = silu(t_emb + y_emb)
+
+for block in patch_blocks:
+    s = block(s, c, pos)                # [B, L, D] → [B, L, D]
+
+s_cond = silu(s + t_emb).reshape(B * L, D)
+```
+
+- **切块与投影：** `unfold` 的步长等于块大小，Patch 不重叠；[`PatchTokenEmbedder`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/modules.py#L258-L275) 再把每块线性投影为一个 token。官方 [ImageNet-256 XL 配置](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/c2i/configs/pix256_xl.yaml#L48-L57) 用 `p=16`，所以每张图只用 **256 个 Patch token** 做全局交互。
+- **语义交接：** 交给 Pixel 路径的不是单个全局向量，每个 Patch 都有自己的语义 token。论文写的是 $s_{\mathrm{cond}}=s_N+t$；公开实现相加后还过了一次 **SiLU**，再展平成 `[B*L, D]` 交给 PiT。
+
+**一个 Patch DiT Block 做什么？**
+
+- **Attention 分支：** RMSNorm → AdaLN → 2D RoPE Attention → 门控残差。
+- **FFN 分支：** RMSNorm → AdaLN → FFN → 门控残差。
+- `adaLN_modulation(c)` 一次生成六组参数：两个分支各有一组 shift、scale、gate。其中 [`apply_adaln`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/modules.py#L59-L60) 实际做的是 `x * (1 + scale) + shift`。
+
+**关键区别：** 同一张图、同一层内，所有 Patch 共享这套调制参数；不同层各有自己的调制投影。**调制参数全局共享，语义 token 仍逐 Patch 保留**，因此能为后续的逐像素处理提供位置相关的指导。
+
 ### 交互动图
 
 <p><a :href="withBase('/pixeldit-architecture.html')" target="_blank" rel="noopener noreferrer">在新标签页打开交互动图</a></p>
