@@ -98,7 +98,7 @@ patches = unfold(x, kernel_size=p, stride=p).transpose(1, 2)
 # 每个 Patch 线性投影为一个 token：[B, L, C*p*p] → [B, L, D]。
 s = patch_projection(patches)
 
-# 在 Patch 网格上计算 2D RoPE，供各层 Attention 使用。
+# 在 Patch 网格上计算 2D RoPE，供各层 Attention 使用（见下方的位置编码）。
 pos = patch_grid_rope(H // p, W // p)
 
 # 时间步嵌入与类别嵌入各自保留一个长度为 1 的 token 维。
@@ -141,6 +141,37 @@ s = s + gate_f * h               # 门控残差；各 Patch 的语义 token 仍�
 ```
 
 源码对照：[`AugmentedDiTBlock.forward()`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/pixeldit_c2i.py#L34-L38)、[`apply_adaln`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/modules.py#L59-L60)。以上两段均为对照源码的示意代码。
+
+##### Patch 网格上的 2D RoPE
+
+`pos` 不是加到 Patch token 上的向量，而是**每个 Patch 用来旋转 Attention 的 Q、K 的一组相位**。相位由 Patch 在二维网格上的横、纵坐标分别算出。
+
+```python
+# 示意代码：对应类别条件版的 fetch_pos / precompute_freqs_cis_2d。
+Gh, Gw = H // p, W // p            # Patch 网格的行数和列数
+L, d = Gh * Gw, D // num_heads    # token 数；d 是单个 Attention head 的宽度
+
+# 官方实现不是直接用整数行列号，而是把各轴均匀取点到 [0, 16]。
+xs, ys = torch.linspace(0, 16, Gw), torch.linspace(0, 16, Gh)
+
+# 先行后列排成网格；展平后顺序与 unfold 产生的 Patch token 一致。
+ys, xs = torch.meshgrid(ys, xs, indexing="ij")
+
+# 每轴用 d/4 个频率：每个旋转占 2 个实数通道，横、纵各占一半。
+inv_freq = 10000 ** (-4 * torch.arange(d // 4).float() / d)
+
+# 每个位置的旋转角度 = 轴坐标 × 频率；angle_x / angle_y 都是 [L, d/4]。
+angle_x = xs.reshape(L, 1) * inv_freq
+angle_y = ys.reshape(L, 1) * inv_freq
+
+# 按 x₀, y₀, x₁, y₁, … 交错排列角度，再变成单位复数旋转因子。
+angles = torch.stack((angle_x, angle_y), dim=-1).reshape(L, d // 2)
+pos = torch.exp(1j * angles)       # [L, d/2]，每个因子旋转一对实数通道
+```
+
+进入 Attention 后，代码把 **Q、K 的相邻两个通道**视为一个复数，乘上该 Patch 的 `pos`，再转回实数；**V 不做旋转**。这样，Q 和 K 做点积时，旋转产生的相位差由两个 Patch 的横、纵坐标差决定。以 ImageNet-256 XL 为例：网格是 `16×16`，单头宽度是 `1152 / 16 = 72`，所以 `pos` 是 **`[256, 36]`** 的复数表。同一网格大小下，这张表由 `fetch_pos` 缓存复用。
+
+源码对照：[`fetch_pos`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/pixeldit_c2i.py#L225-L231)、[`precompute_freqs_cis_2d`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/modules.py#L137-L149)、[`apply_rotary_emb`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/modules.py#L170-L180)。
 
 ### 交互动图
 
