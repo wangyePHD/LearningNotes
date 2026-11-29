@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 820" role="img" aria-labelledby="title desc">
+  <title id="title">像素空间扩散模型的演进</title>
+  <desc id="desc">从早于 LDM 的像素去噪与级联，到省显存卷积架构，再到多种生成范式并行。最后对照 PixelDiT 与同期工作如何在没有 VAE 的情况下应对高分辨率带来的计算和显存瓶颈。笔记正文提供完整文字版。</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif; }
+    .title { fill: #fff; font-size: 25px; font-weight: 700; }
+    .question { fill: #dbeafe; font-size: 16px; }
+    .year { font-size: 14px; font-weight: 700; }
+    .stage { fill: #172f45; font-size: 18px; font-weight: 700; }
+    .hint { fill: #475569; font-size: 14px; }
+    .item { fill: #24394b; font-size: 15px; }
+    .name { fill: #10263a; font-weight: 700; }
+    .branch { fill: none; stroke: currentColor; stroke-width: 1.5; }
+    .dot { fill: currentColor; }
+  </style>
+
+  <rect x="1" y="1" width="778" height="818" rx="20" fill="#f7f9fc" stroke="#dbe5f0"/>
+  <rect x="22" y="22" width="736" height="86" rx="13" fill="#12283d"/>
+  <text x="44" y="57" class="title">像素空间扩散：从早期探索到高清端到端生成</text>
+  <text x="44" y="86" class="question">核心问题：没有 VAE 压缩，如何应对高分辨率下平方级增长的计算与显存开销？</text>
+
+  <path d="M43 108V717" fill="none" stroke="#9bacbf" stroke-width="2"/>
+
+  <g color="#32628c">
+    <path class="branch" d="M43 174H62 M263 174H283 M283 149V245 M283 149H313 M283 194H313 M283 245H313"/>
+    <circle class="dot" cx="43" cy="174" r="5"/>
+    <rect x="62" y="136" width="201" height="94" rx="10" fill="#e7f0f9"/>
+    <text x="77" y="159" class="year" fill="currentColor">2021–2022</text>
+    <text x="77" y="185" class="stage">直接去噪与级联</text>
+    <text x="77" y="209" class="hint">早于潜在扩散（LDM）</text>
+    <rect x="300" y="124" width="458" height="151" rx="10" fill="#fff" stroke="#d6e3ef"/>
+    <circle class="dot" cx="313" cy="149" r="3"/>
+    <circle class="dot" cx="313" cy="194" r="3"/>
+    <circle class="dot" cx="313" cy="245" r="3"/>
+    <text x="326" y="154" class="item"><tspan class="name">ADM [27]</tspan><tspan>：直接在像素空间去噪，画质超越 GAN</tspan></text>
+    <text x="326" y="199" class="item"><tspan class="name">CDM [20]</tspan><tspan>：低分辨率生成 → 逐级超分</tspan></text>
+    <text x="326" y="250" class="item"><tspan class="name">瓶颈</tspan><tspan>：端到端训练 1024² 像素的成本过高</tspan></text>
+  </g>
+
+  <g color="#197164">
+    <path class="branch" d="M43 333H62 M263 333H313"/>
+    <circle class="dot" cx="43" cy="333" r="5"/>
+    <rect x="62" y="294" width="201" height="81" rx="10" fill="#e3f3ee"/>
+    <text x="77" y="319" class="year" fill="currentColor">2023–2025</text>
+    <text x="77" y="346" class="stage">省显存卷积架构</text>
+    <rect x="300" y="294" width="458" height="81" rx="10" fill="#fff" stroke="#d5e7e0"/>
+    <circle class="dot" cx="313" cy="333" r="3"/>
+    <text x="326" y="326" class="item name">Simple Diffusion (SiD / SiD2) [18, 19]</text>
+    <text x="326" y="350" class="item">简化带跳跃连接的卷积／混合架构，降低端到端训练显存</text>
+  </g>
+
+  <g color="#825b21">
+    <path class="branch" d="M43 443H62 M263 443H283 M283 418V526 M283 418H313 M283 454H313 M283 490H313 M283 526H313"/>
+    <circle class="dot" cx="43" cy="443" r="5"/>
+    <rect x="62" y="405" width="201" height="97" rx="10" fill="#fbf0db"/>
+    <text x="77" y="429" class="year" fill="currentColor">2025</text>
+    <text x="77" y="455" class="stage">多种生成范式并行</text>
+    <text x="77" y="479" class="hint">绕开纯像素注意力开销</text>
+    <rect x="300" y="394" width="458" height="156" rx="10" fill="#fff" stroke="#ebe1ce"/>
+    <circle class="dot" cx="313" cy="418" r="3"/>
+    <circle class="dot" cx="313" cy="454" r="3"/>
+    <circle class="dot" cx="313" cy="490" r="3"/>
+    <circle class="dot" cx="313" cy="526" r="3"/>
+    <text x="326" y="423" class="item"><tspan class="name">JetFormer [13]</tspan><tspan>：在原始像素与文本上自回归生成</tspan></text>
+    <text x="326" y="459" class="item"><tspan class="name">Fractal Generative Models [21]</tspan><tspan>：分形递归建模长程依赖</tspan></text>
+    <text x="326" y="495" class="item"><tspan class="name">PixelFlow [17]</tspan><tspan>：用层次化流匹配做多尺度渐进生成</tspan></text>
+    <text x="326" y="531" class="item"><tspan class="name">PixNerd [12]</tspan><tspan>：用轻量神经场层做像素空间扩散</tspan></text>
+  </g>
+
+  <g color="#654b9d">
+    <path class="branch" d="M43 624H62 M263 624H283 M283 592V700 M283 592H313 M283 628H313 M283 664H313 M283 700H313"/>
+    <circle class="dot" cx="43" cy="624" r="5"/>
+    <rect x="62" y="576" width="201" height="95" rx="10" fill="#eee8f9"/>
+    <text x="77" y="600" class="year" fill="currentColor">2025 同期</text>
+    <text x="77" y="626" class="stage">同期路线对照</text>
+    <text x="77" y="650" class="hint">架构、训练与预测目标</text>
+    <rect x="300" y="568" width="458" height="155" rx="10" fill="#fff" stroke="#e0d7ee"/>
+    <circle class="dot" cx="313" cy="592" r="3"/>
+    <circle class="dot" cx="313" cy="628" r="3"/>
+    <circle class="dot" cx="313" cy="664" r="3"/>
+    <circle class="dot" cx="313" cy="700" r="3"/>
+    <text x="326" y="597" class="item"><tspan class="name">EPG [15]</tspan><tspan>：自监督预训练 → 生成式微调</tspan></text>
+    <text x="326" y="633" class="item"><tspan class="name">FARMER [14]</tspan><tspan>：归一化流 + 自回归建模</tspan></text>
+    <text x="326" y="669" class="item"><tspan class="name">JiT [16]</tspan><tspan>：朴素 Transformer 直接预测干净图像（x₀）</tspan></text>
+    <text x="326" y="705" class="item"><tspan class="name">PixelDiT（本文）</tspan><tspan>：纯 Transformer + 单阶段双层架构</tspan></text>
+  </g>
+
+  <path d="M43 717V767H62" fill="none" stroke="#9bacbf" stroke-width="2"/>
+  <rect x="62" y="740" width="696" height="57" rx="11" fill="#12283d"/>
+  <text x="79" y="775" fill="#fff" font-size="17"><tspan font-weight="700">PixelDiT 的定位</tspan><tspan fill="#dbeafe">：不借助 VAE，直接在像素空间端到端训练到 1024²</tspan></text>
+</svg>

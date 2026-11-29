@@ -5,9 +5,18 @@ status: reading
 summary: 'Section 2.2 梳理了像素空间扩散模型从“早于潜在扩散诞生 $\to$ 因算力瓶颈受阻 $\to$ 近年借新架构重返舞台”的完整演进脉络。'
 ---
 
+<script setup>
+import { withBase } from 'vitepress'
+</script>
+
 # PixelDiT
 
 ## Section 2.2 相关工作
+
+![像素空间扩散演进脑图：早期直接去噪与级联 → 省显存卷积架构 → 多种生成范式并行 → 同期路线与 PixelDiT 的定位](./pixeldit-related-work.svg)
+
+<details>
+<summary>展开完整文字笔记</summary>
 
 **Section 2.2** 梳理了像素空间扩散模型从“早于潜在扩散诞生 $\to$ 因算力瓶颈受阻 $\to$ 近年借新架构重返舞台”的完整演进脉络。核心主线始终围绕一个痛点：**如何在没有 VAE 压缩的情况下，克服分辨率升高带来的平方级计算与显存爆炸**。
 
@@ -44,3 +53,17 @@ summary: 'Section 2.2 梳理了像素空间扩散模型从“早于潜在扩散�
 ---
 
 如果用一句话串联整段逻辑：**过去几年像素空间生成一直在“卷积/混合架构”、“自回归/分形/神经场”和“两阶段/改预测目标”之间寻找出路，而 PixelDiT 的野心是用最纯粹的 Transformer 架构，直接端到端打通 $1024^2$ 高清像素生成。**
+
+</details>
+
+## Section 3 方法：全局理解
+
+<p><a :href="withBase('/pixeldit-architecture.html')" target="_blank" rel="noopener noreferrer">在新标签页打开交互动图</a></p>
+
+<iframe
+  :src="withBase('/pixeldit-architecture.html')"
+  title="PixelDiT 宏观架构与数据流动图"
+  loading="lazy"
+  sandbox="allow-scripts"
+  style="display: block; width: 100%; height: 660px; border: 1px solid var(--vp-c-divider); border-radius: 12px;"
+></iframe>

@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PixelDiT 宏观架构动态演示 (White Academic Theme)</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --panel: #ffffff;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --muted: #475569;
+    --blue: #0284c7;
+    --cyan: #0d9488;
+    --amber: #d97706;
+    --purple: #7c3aed;
+    --rose: #e11d48;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 24px 20px;
+  }
+  header {
+    width: 100%;
+    max-width: 1120px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.2px; color: var(--text); }
+  h1 span { color: var(--blue); }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    background: var(--surface);
+    color: var(--muted);
+    border: 1px solid var(--border-strong);
+    padding: 7px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.2s;
+  }
+  button:hover { border-color: var(--blue); color: var(--blue); background: #f0f9ff; }
+  button.active {
+    background: #e0f2fe;
+    border-color: var(--blue);
+    color: var(--blue);
+    font-weight: 600;
+  }
+  .canvas-wrap {
+    width: 100%;
+    max-width: 1120px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+  }
+  svg { width: 100%; height: auto; display: block; }
+  .node-box {
+    fill: #ffffff;
+    stroke: #cbd5e1;
+    stroke-width: 1.5;
+    rx: 10;
+    transition: all 0.35s ease;
+  }
+  .node-title { fill: #0f172a; font-size: 13px; font-weight: 600; }
+  .node-sub { fill: #475569; font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .flow-path {
+    fill: none;
+    stroke: #cbd5e1;
+    stroke-width: 2;
+    stroke-dasharray: 6 6;
+    transition: stroke 0.35s ease, stroke-width 0.35s ease;
+  }
+  .flow-path.active {
+    stroke-width: 2.8;
+    animation: dash 0.9s linear infinite;
+  }
+  @keyframes dash {
+    to { stroke-dashoffset: -24; }
+  }
+  .highlight-blue   { stroke: var(--blue) !important;   fill: #f0f9ff !important; filter: drop-shadow(0 2px 8px rgba(2,132,199,0.18)); }
+  .highlight-cyan   { stroke: var(--cyan) !important;   fill: #f0fdfa !important; filter: drop-shadow(0 2px 8px rgba(13,148,136,0.18)); }
+  .highlight-amber  { stroke: var(--amber) !important;  fill: #fffbeb !important; filter: drop-shadow(0 2px 8px rgba(217,119,6,0.18)); }
+  .highlight-purple { stroke: var(--purple) !important; fill: #f5f3ff !important; filter: drop-shadow(0 2px 8px rgba(124,58,237,0.18)); }
+  .highlight-rose   { stroke: var(--rose) !important;   fill: #fff1f2 !important; filter: drop-shadow(0 2px 8px rgba(225,29,72,0.18)); }
+
+  .info-bar {
+    width: 100%;
+    max-width: 1120px;
+    margin-top: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .stage-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    background: #e0f2fe;
+    color: var(--blue);
+  }
+  .info-desc { font-size: 14px; color: #334155; line-height: 1.6; max-width: 760px; }
+  .tensor-box {
+    background: #ffffff;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    color: var(--cyan);
+    white-space: pre-line;
+    line-height: 1.55;
+    min-width: 250px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span>PixelDiT</span> 宏观架构与数据流动图 (Section 3)</h1>
+  <div class="controls">
+    <button id="btn-play" class="active">⏸ 暂停动画</button>
+    <button class="step-btn" data-step="0">1. 输入与双路切分</button>
+    <button class="step-btn" data-step="1">2. Patch 语义路径</button>
+    <button class="step-btn" data-step="2">3. Pixel-wise AdaLN</button>
+    <button class="step-btn" data-step="3">4. Token Compaction</button>
+    <button class="step-btn" data-step="4">5. 像素输出与损失</button>
+  </div>
+</header>
+
+<div class="canvas-wrap">
+  <svg viewBox="0 0 1080 490" id="arch-svg">
+    <defs>
+      <marker id="arrow-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8" />
+      </marker>
+      <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7" />
+      </marker>
+      <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#0d9488" />
+      </marker>
+      <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" />
+      </marker>
+      <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed" />
+      </marker>
+      <marker id="arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#e11d48" />
+      </marker>
+    </defs>
+
+    <!-- 背景分区框 -->
+    <rect x="200" y="20" width="520" height="175" rx="12" fill="#f8fafc" stroke="#bae6fd" stroke-width="1.2" stroke-dasharray="5 5"/>
+    <text x="215" y="42" fill="#0284c7" font-size="12" font-weight="600">Patch-level 路径（抓全局语义 · 短序列低算力）</text>
+
+    <rect x="200" y="220" width="675" height="245" rx="12" fill="#f8fafc" stroke="#99f6e4" stroke-width="1.2" stroke-dasharray="5 5"/>
+    <text x="215" y="242" fill="#0d9488" font-size="12" font-weight="600">Pixel-level 路径（M 层 PiT Block · 精修高频纹理）</text>
+
+    <!-- 连线 -->
+    <path id="p-in-patch"    class="flow-path" d="M 155 215 L 180 215 L 180 110 L 218 110" marker-end="url(#arrow-gray)"/>
+    <path id="p-in-pix"      class="flow-path" d="M 155 245 L 180 245 L 180 345 L 218 345" marker-end="url(#arrow-gray)"/>
+    <path id="p-cond-dit"    class="flow-path" d="M 90 120 L 90 70 L 445 70 L 445 75"     marker-end="url(#arrow-gray)"/>
+    <path id="p-p16-dit"     class="flow-path" d="M 340 110 L 378 110"                     marker-end="url(#arrow-gray)"/>
+    <path id="p-dit-scond"   class="flow-path" d="M 540 110 L 578 110"                     marker-end="url(#arrow-gray)"/>
+    <path id="p-dit-repa"    class="flow-path" d="M 460 147 L 460 156"                     marker-end="url(#arrow-gray)"/>
+    <path id="p-scond-adaln" class="flow-path" d="M 642 147 L 642 205 L 452 205 L 452 263" marker-end="url(#arrow-gray)"/>
+    <path id="p-p1-adaln"    class="flow-path" d="M 340 345 L 378 345"                     marker-end="url(#arrow-gray)"/>
+    <path id="p-adaln-comp"  class="flow-path" d="M 525 345 L 568 345"                     marker-end="url(#arrow-gray)"/>
+    <path id="p-residual"    class="flow-path" d="M 546 345 L 546 435 L 850 435 L 850 345" marker-end="url(#arrow-gray)"/>
+    <path id="p-comp-out"    class="flow-path" d="M 835 345 L 912 345"                     marker-end="url(#arrow-gray)"/>
+
+    <!-- 节点 0：输入 -->
+    <g id="n-input">
+      <rect class="node-box" x="25" y="185" width="130" height="90" />
+      <text class="node-title" x="90" y="213" text-anchor="middle">带噪图像 x_t</text>
+      <text class="node-sub"   x="90" y="234" text-anchor="middle">[B, 3, H, W]</text>
+      <text class="node-sub"   x="90" y="255" text-anchor="middle">无 VAE · 直接像素</text>
+    </g>
+
+    <g id="n-cond">
+      <rect class="node-box" x="25" y="120" width="130" height="48" />
+      <text class="node-title" x="90" y="142" text-anchor="middle">条件 t + y / Text</text>
+      <text class="node-sub"   x="90" y="158" text-anchor="middle">T2I: 冻结 Gemma-2</text>
+    </g>
+
+    <!-- 节点 1：Patch 路径 -->
+    <g id="n-patch16">
+      <rect class="node-box" x="220" y="75" width="120" height="70" />
+      <text class="node-title" x="280" y="103" text-anchor="middle">16×16 Patchify</text>
+      <text class="node-sub"   x="280" y="125" text-anchor="middle">[B, L, D]</text>
+    </g>
+
+    <g id="n-dit">
+      <rect class="node-box" x="380" y="75" width="160" height="72" />
+      <text class="node-title" x="460" y="101" text-anchor="middle">N 层 DiT / MM-DiT</text>
+      <text class="node-sub"   x="460" y="120" text-anchor="middle">RMSNorm + 2D RoPE</text>
+      <text class="node-sub"   x="460" y="136" text-anchor="middle">全局 AdaLN (N=26)</text>
+    </g>
+
+    <g id="n-repa">
+      <rect class="node-box" x="385" y="158" width="150" height="28" />
+      <text class="node-sub" x="460" y="176" text-anchor="middle" style="fill:#7c3aed;font-weight:600">REPA 对齐 DINOv2 (L_repa)</text>
+    </g>
+
+    <g id="n-scond">
+      <rect class="node-box" x="580" y="75" width="125" height="72" />
+      <text class="node-title" x="642" y="103" text-anchor="middle">语义条件 s_cond</text>
+      <text class="node-sub"   x="642" y="122" text-anchor="middle">s_N + t</text>
+      <text class="node-sub"   x="642" y="138" text-anchor="middle">[B, L, D]</text>
+    </g>
+
+    <!-- 节点 2：Pixel 路径 -->
+    <g id="n-patch1">
+      <rect class="node-box" x="220" y="310" width="120" height="70" />
+      <text class="node-title" x="280" y="338" text-anchor="middle">1×1 逐像素嵌入</text>
+      <text class="node-sub"   x="280" y="357" text-anchor="middle">[B·L, p², D_pix]</text>
+      <text class="node-sub"   x="280" y="372" text-anchor="middle">D_pix = 16</text>
+    </g>
+
+    <g id="n-adaln">
+      <rect class="node-box" x="380" y="265" width="145" height="145" />
+      <text class="node-title" x="452" y="293" text-anchor="middle" style="fill:#d97706">Pixel-wise AdaLN</text>
+      <text class="node-sub"   x="452" y="316" text-anchor="middle">线性映射 Φ(s_cond)</text>
+      <text class="node-sub"   x="452" y="335" text-anchor="middle">生成 p² 套独立</text>
+      <text class="node-sub"   x="452" y="353" text-anchor="middle">(β₁, γ₁, α₁, β₂, γ₂, α₂)</text>
+      <text class="node-sub"   x="452" y="378" text-anchor="middle">每像素专属语义调制</text>
+    </g>
+
+    <g id="n-comp">
+      <rect class="node-box" x="570" y="265" width="265" height="145" />
+      <text class="node-title" x="702" y="292" text-anchor="middle" style="fill:#0d9488">Pixel Token Compaction</text>
+
+      <rect x="585" y="306" width="72" height="52" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+      <text class="node-sub" x="621" y="328" text-anchor="middle" style="fill:#0f172a;font-weight:600">Compress</text>
+      <text class="node-sub" x="621" y="346" text-anchor="middle">缩 256×</text>
+
+      <rect x="668" y="306" width="70" height="52" rx="6" fill="#f0f9ff" stroke="#7dd3fc"/>
+      <text class="node-sub" x="703" y="328" text-anchor="middle" style="fill:#0284c7;font-weight:600">MHSA</text>
+      <text class="node-sub" x="703" y="346" text-anchor="middle">长度 L</text>
+
+      <rect x="749" y="306" width="72" height="52" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+      <text class="node-sub" x="785" y="328" text-anchor="middle" style="fill:#0f172a;font-weight:600">Expand</text>
+      <text class="node-sub" x="785" y="346" text-anchor="middle">回 p² 像素</text>
+
+      <text class="node-sub" x="702" y="388" text-anchor="middle">全局交互低开销 + 残差保高频细节</text>
+    </g>
+
+    <text class="node-sub" x="698" y="452" text-anchor="middle" style="fill:#64748b">Residual Bypass（高频纹理直通）</text>
+
+    <!-- 节点 3：输出 -->
+    <g id="n-output">
+      <rect class="node-box" x="915" y="292" width="145" height="106" />
+      <text class="node-title" x="987" y="322" text-anchor="middle" style="fill:#e11d48">速度场预测 v̂_t</text>
+      <text class="node-sub"   x="987" y="344" text-anchor="middle">[B, 3, H, W]</text>
+      <text class="node-sub"   x="987" y="366" text-anchor="middle">Rectified Flow</text>
+      <text class="node-sub"   x="987" y="384" text-anchor="middle">L = L_diff + λ·L_repa</text>
+    </g>
+  </svg>
+</div>
+
+<div class="info-bar">
+  <div>
+    <div class="stage-badge" id="stage-badge">阶段 1 / 5</div>
+    <div class="info-desc" id="stage-desc"></div>
+  </div>
+  <div class="tensor-box" id="stage-tensor"></div>
+</div>
+
+<script>
+const stages = [
+  {
+    badge: "阶段 1 / 5 · 输入与双路切分",
+    desc: "带噪图像 x_t 直接在像素空间进入网络（无 VAE）。同时分流为两路：上路切 16×16 大块给 Patch 路径；下路做 1×1 逐像素嵌入（维度压至 D_pix=16）给 Pixel 路径。",
+    tensor: "x_t: [B, 3, H, W]\nPatch: [B, L, D]\nPixel: [B·L, p², 16]",
+    nodes: [
+      { id: "n-input", cls: "highlight-blue" },
+      { id: "n-cond", cls: "highlight-blue" },
+      { id: "n-patch16", cls: "highlight-blue" },
+      { id: "n-patch1", cls: "highlight-cyan" }
+    ],
+    paths: [
+      { id: "p-in-patch", color: "#0284c7", marker: "url(#arrow-blue)" },
+      { id: "p-in-pix", color: "#0d9488", marker: "url(#arrow-cyan)" },
+      { id: "p-cond-dit", color: "#0284c7", marker: "url(#arrow-blue)" }
+    ]
+  },
+  {
+    badge: "阶段 2 / 5 · Patch-level 全局语义提取",
+    desc: "N 层 DiT（文生图时替换为 MM-DiT + 冻结 Gemma-2）在短序列 L 上做全局交互，低算力捕获画面构图与语义；中间层用 REPA 对齐冻结 DINOv2 防止像素训练发散，最终输出语义条件 s_cond = s_N + t。",
+    tensor: "L = (H/16)×(W/16)\nDiT 输出 s_N: [B, L, D]\ns_cond = s_N + t",
+    nodes: [
+      { id: "n-dit", cls: "highlight-blue" },
+      { id: "n-repa", cls: "highlight-purple" },
+      { id: "n-scond", cls: "highlight-blue" }
+    ],
+    paths: [
+      { id: "p-p16-dit", color: "#0284c7", marker: "url(#arrow-blue)" },
+      { id: "p-dit-scond", color: "#0284c7", marker: "url(#arrow-blue)" },
+      { id: "p-dit-repa", color: "#7c3aed", marker: "url(#arrow-purple)" }
+    ]
+  },
+  {
+    badge: "阶段 3 / 5 · Pixel-wise AdaLN 逐像素调制",
+    desc: "PiT Block 核心之一：通过线性层 Φ 将每个 Patch 的语义向量 s_cond 展开为 p² 套独立的 (β, γ, α)，让块内每一个像素都拿到专属的语义指导，而非粗暴广播。",
+    tensor: "Φ(s_cond) -> Θ\n[B·L, p², 6·D_pix]\n6 组逐像素调制参数",
+    nodes: [
+      { id: "n-scond", cls: "highlight-amber" },
+      { id: "n-adaln", cls: "highlight-amber" }
+    ],
+    paths: [
+      { id: "p-scond-adaln", color: "#d97706", marker: "url(#arrow-amber)" },
+      { id: "p-p1-adaln", color: "#0d9488", marker: "url(#arrow-cyan)" }
+    ]
+  },
+  {
+    badge: "阶段 4 / 5 · Pixel Token Compaction",
+    desc: "PiT Block 核心之二：做全局 Attention 前先把 p² 个像素临时压成 1 个 token（序列缩 256×，算力从 82,247 压到 311 GFLOPs），算完 MHSA 再展开回像素，同时靠底部残差连接无损保留高频细节。",
+    tensor: "Compress: [B·L, p², 16] → [B, L, D]\nMHSA: 序列长度仅 L\nExpand: [B, L, D] → [B·L, p², 16]",
+    nodes: [
+      { id: "n-comp", cls: "highlight-cyan" }
+    ],
+    paths: [
+      { id: "p-adaln-comp", color: "#0d9488", marker: "url(#arrow-cyan)" },
+      { id: "p-residual", color: "#0d9488", marker: "url(#arrow-cyan)" }
+    ]
+  },
+  {
+    badge: "阶段 5 / 5 · 像素空间输出与 Rectified Flow 训练",
+    desc: "经过 M 层 PiT Block 精修后，直接映射回原图尺寸的速度场预测 v̂_t，无需任何 VAE 解码器。联合优化 Rectified Flow 速度匹配损失 L_diff 与特征对齐损失 L_repa。",
+    tensor: "Output v̂_t: [B, 3, H, W]\nLoss = L_diff + λ·L_repa\n推理: FlowDPMSolver",
+    nodes: [
+      { id: "n-output", cls: "highlight-rose" }
+    ],
+    paths: [
+      { id: "p-comp-out", color: "#e11d48", marker: "url(#arrow-rose)" }
+    ]
+  }
+];
+
+let current = 0;
+let playing = true;
+let timer = null;
+
+const stepBtns = document.querySelectorAll(".step-btn");
+const playBtn = document.getElementById("btn-play");
+
+function renderStage(idx) {
+  current = idx;
+  document.querySelectorAll(".node-box").forEach(el => {
+    el.classList.remove("highlight-blue", "highlight-cyan", "highlight-amber", "highlight-purple", "highlight-rose");
+  });
+  document.querySelectorAll(".flow-path").forEach(el => {
+    el.classList.remove("active");
+    el.style.stroke = "#cbd5e1";
+    el.setAttribute("marker-end", "url(#arrow-gray)");
+  });
+  stepBtns.forEach((b, i) => b.classList.toggle("active", i === idx));
+
+  const s = stages[idx];
+  s.nodes.forEach(n => {
+    const box = document.querySelector(`#${n.id} .node-box`);
+    if (box) box.classList.add(n.cls);
+  });
+  s.paths.forEach(p => {
+    const pathEl = document.getElementById(p.id);
+    if (pathEl) {
+      pathEl.classList.add("active");
+      pathEl.style.stroke = p.color;
+      pathEl.setAttribute("marker-end", p.marker);
+    }
+  });
+
+  document.getElementById("stage-badge").textContent = s.badge;
+  document.getElementById("stage-desc").textContent = s.desc;
+  document.getElementById("stage-tensor").textContent = s.tensor;
+}
+
+function startLoop() {
+  clearInterval(timer);
+  timer = setInterval(() => {
+    if (playing) renderStage((current + 1) % stages.length);
+  }, 3200);
+}
+
+stepBtns.forEach(btn => {
+  btn.addEventListener("click", () => {
+    playing = false;
+    playBtn.textContent = "▶ 继续播放";
+    playBtn.classList.remove("active");
+    renderStage(Number(btn.dataset.step));
+  });
+});
+
+playBtn.addEventListener("click", () => {
+  playing = !playing;
+  playBtn.textContent = playing ? "⏸ 暂停动画" : "▶ 继续播放";
+  playBtn.classList.toggle("active", playing);
+});
+
+renderStage(0);
+startLoop();
+</script>
+</body>
+</html>
