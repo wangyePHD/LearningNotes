@@ -144,7 +144,21 @@ s = s + gate_f * h               # 门控残差；各 Patch 的语义 token 仍�
 
 ##### Patch 网格上的 2D RoPE
 
-`pos` 不是加到 Patch token 上的向量，而是**每个 Patch 用来旋转 Attention 的 Q、K 的一组相位**。相位由 Patch 在二维网格上的横、纵坐标分别算出。
+**先记一句：Patch token 告诉模型「这块图里有什么」，`pos` 让模型在比较两块图时也能考虑「它们相隔几行几列」。**
+
+把图片想成四块拼图：
+
+```text
+A  B
+C  D
+```
+
+B 和 C 都挨着 A，但 **B 在右边，C 在下边**。如果只比较拼图内容，两块又恰好长得很像，模型就缺少区分这两种摆放关系的信息。
+
+`patch_grid_rope(H // p, W // p)` 先根据切完以后有**几行几列**，给每块 Patch 算好一份「怎么转」的记录。Attention 比较两块时，先按各自的位置旋转用于比较的向量（Q 和 K），再算匹配分数。横向和纵向分别编码，所以**横着隔一格**和**竖着隔一格**可以体现在不同的匹配分数里。这里旋转的是向量，**不是把图块本身转过去**。
+
+<details>
+<summary>展开实现细节与源码</summary>
 
 ```python
 # 示意代码：对应类别条件版的 fetch_pos / precompute_freqs_cis_2d。
@@ -172,6 +186,8 @@ pos = torch.exp(1j * angles)       # [L, d/2]，每个因子旋转一对实数�
 进入 Attention 后，代码把 **Q、K 的相邻两个通道**视为一个复数，乘上该 Patch 的 `pos`，再转回实数；**V 不做旋转**。这样，Q 和 K 做点积时，旋转产生的相位差由两个 Patch 的横、纵坐标差决定。以 ImageNet-256 XL 为例：网格是 `16×16`，单头宽度是 `1152 / 16 = 72`，所以 `pos` 是 **`[256, 36]`** 的复数表。同一网格大小下，这张表由 `fetch_pos` 缓存复用。
 
 源码对照：[`fetch_pos`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/pixeldit_c2i.py#L225-L231)、[`precompute_freqs_cis_2d`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/modules.py#L137-L149)、[`apply_rotary_emb`](https://github.com/NVlabs/PixelDiT/blob/f7d7c35f71893d81c6e71d2576ea80601a1e8529/pixdit_core/modules.py#L170-L180)。
+
+</details>
 
 ### 交互动图
 
