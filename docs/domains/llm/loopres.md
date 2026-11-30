@@ -388,7 +388,7 @@ logits = lm_head(final_norm(run_coda(x)))
 
 ## 源码解析
 
-### 01｜LoopResModel.__init__：半成品与成品的 Key
+### 01｜`LoopResModel.__init__`：半成品与成品的 Key
 
 **同一轮、同一块，在计算中和计算完成后用的是两把不同的 Key。** `update_key` 贴在正在累加的 `hidden` 上；`block_key` 贴在封箱后的 Block 输出上。
 
