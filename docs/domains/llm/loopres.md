@@ -317,5 +317,67 @@ $$
 
 这就接到下一节：**Loop-aware Key** 怎么区分不同轮次，**Residual Window** 怎么控制可访问的历史来源，再看它们的参数、公式、Tensor Shape 和代码。
 
+## A1. 全局模型架构
+
+<p><a :href="withBase('/loopres-a1.html')" target="_blank" rel="noopener noreferrer">打开 A1 交互图及 Forward 执行模拟器</a></p>
+
+### 1. 输入输出
+
+```text
+Input IDs [B,N] → Embedding → Prelude (7 layers) → Core (14 layers × 3 loops)
+→ Readout → Coda (7 layers) → RMSNorm → LM Head → Logits [B,N,V]
+```
+
+Qwen3-1.7B：28 层，`D=2048`，`FFN=6144`，16 Q heads，8 KV heads，`head dim=128`，`V=151936`。每个 Block 特征均为 `[B,N,D]`。独立层数 **28**，执行 **56 次** Layer 计算。
+
+### 2. 代码组织
+
+- `LoopResConfig`：循环、分块与窗口配置。
+- `LoopResForCausalLM`：语言模型及 LM Head。
+- `LoopResModel`：全局调度。
+- `LoopLayer`：单层残差机制。
+- `static_read()`：残差注意力聚合。
+
+### 3. 层划分
+
+Prelude `0–6`；Core A `7–13`；Core B `14–20`；Coda `21–27`。`steps=3`，`loop_layers=(7,21)`，`attn_res_blocks=2`，`previous_step=1`。
+
+### 4. 核心状态
+
+| 变量 | 含义 |
+| --- | --- |
+| `window` | Prelude + 最近一轮 Block 特征 |
+| `blocks` | 当前轮已完成 Block |
+| `hidden` | 当前 Block 的 Partial Sum |
+
+`window` 和 `blocks` 保存 `(feature, static_key)`，shape 为 `[B,N,D]` 和 `[D]`。
+
+### 5. Forward（教学伪代码）
+
+```python
+p = run_prelude(embedding(input_ids))
+window = [(p, prelude_key)]
+for step in range(3):
+    blocks = []
+    for block_id in range(2):
+        hidden = None
+        for layer in core_blocks[block_id]:
+            hidden = layer(hidden, sources=window + blocks,
+                           step=step, update_key=update_keys[step][block_id])
+        blocks.append((hidden, block_keys[step][block_id]))
+    if step < 2:
+        window = update_window(window, blocks)
+x = readout(window + blocks)
+logits = lm_head(final_norm(run_coda(x)))
+```
+
+### 6. 核心区别
+
+**Block 输出不是最后一层的普通 Hidden State，而是 7 层内 14 个 Attention/MLP 更新量的累加。** `read` 是聚合后的子层输入，`hidden` 是累加量。每个 `LoopLayer` 执行两次 `static_read`，分别在 Attention 和 MLP 前。
+
+下一步：深入 `LoopLayer.forward()`。
+
+参考：[model.py](https://github.com/NUS-HPC-AI-Lab/LoopRes/blob/main/loopres/model.py)、[kernels.py](https://github.com/NUS-HPC-AI-Lab/LoopRes/blob/main/loopres/kernels.py)。本笔记依据此前 A1 讲解整理；未重新运行模型或核验源码版本，伪代码及交互均为教学示意。
+
 ---
 01–02 整理自前两次学习讨论及用户提供的 Figure 1；示意结构、计算例子和伪代码用于教学，不是原论文图或官方实现。尚未重新核验论文全文及代码版本。
