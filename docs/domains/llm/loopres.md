@@ -354,6 +354,8 @@ Prelude `0–6`；Core A `7–13`；Core B `14–20`；Coda `21–27`。`steps=3
 
 ### 5. Forward（教学伪代码）
 
+<p><strong>可视化理解：</strong><a href="https://share.gemini.google/hNTT8zJWKeVR" target="_blank" rel="noopener noreferrer">在 Gemini 打开 LoopRes Forward 交互动图</a></p>
+
 ```python
 p = run_prelude(embedding(input_ids))
 window = [(p, prelude_key)]
