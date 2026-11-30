@@ -344,13 +344,18 @@ Prelude `0–6`；Core A `7–13`；Core B `14–20`；Coda `21–27`。`steps=3
 
 ### 4. 核心状态
 
-| 变量 | 含义 |
-| --- | --- |
-| `window` | Prelude + 最近一轮 Block 特征 |
-| `blocks` | 当前轮已完成 Block |
-| `hidden` | 当前 Block 的 Partial Sum |
+这四个变量就是 **一份一直保留的「底稿」**，加上 **三个生命周期不同的容器**。
 
-`window` 和 `blocks` 保存 `(feature, static_key)`，shape 为 `[B,N,D]` 和 `[D]`。
+<img src="./assets/loopres/forward-state-lifecycle.svg" alt="LoopRes 四种状态的生命周期：prelude 留在 window；hidden 满 7 层后进入 blocks；下一轮把已完成块移入 window。" style="display: block; width: 100%; background-color: #fff; border-radius: 12px;">
+
+1. **`prelude`：锚点底稿。** 开头的 `L0–L6` 只跑一遍，输出的隐藏状态全程保留，不会被淘汰。
+2. **`window`：跨轮历史池。** 保存 `prelude` 和前几轮已完成的块。这里默认只留前一轮：进入下一轮时，用刚完成的块替换更早的块，历史不会无限增长。
+3. **`blocks`：本轮已完成池。** 只存当前轮已经算完的块。比如跑完 `L7–L13` 就先存进去，供 `L14–L20` 读取；换轮时把成品滑进 `window`，再清空本轮的 `blocks`。
+4. **`hidden`：当前块的实时累加器。** 新块开始时重置为 `None`，块内逐层累加 Attention 和 MLP 的更新量。满 7 层后，这份 Partial Sum 就作为成品存进 `blocks`。
+
+**串起来看：** `static_read` 从 `window`、`blocks` 和已有的 `hidden` 加权读出子层输入；算出的增量加回 `hidden`。**算完一块**就存进 `blocks`，**还有下一轮**才把 `blocks` 滑进 `window`；最后一轮直接进入 `readout`。
+
+`window` 和 `blocks` 保存 `(feature, static_key)`，shape 分别为 `[B,N,D]` 和 `[D]`。
 
 ### 5. Forward（教学伪代码）
 
