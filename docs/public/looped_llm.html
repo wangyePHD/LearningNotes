@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Looped LLM 图文综述：发展脉络、流派架构与代表论文全景对比</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /*
+     * Tier 3 · Utilitarian (Deep Research Survey with Paradigm & Paper Schematics)
+     * Hero arrangement: Answer-first headline + deck + 4-metric open strip
+     * Section order: Evolution timeline -> Paradigm & paper schematics (5 architectures) -> Quantitative benchmark chart -> Pros/cons matrix -> Future directions -> Sources
+     * Fonts: Space Grotesk + Noto Sans SC (Headlines), Inter + Noto Sans SC (Body), JetBrains Mono (Data/Code)
+     * Palette/Theme: Crisp Gallery White (#FFFFFF), Ink (#111827), Secondary (#374151), Muted (#4B5563), Hairline (#E5E7EB), Accent Cobalt (#2563EB / text #1E40AF), Accent-2 Teal (#0D9488 / text #115E59)
+     * Image radius: 0px (vector-only)
+     * Emphasis moment: 4-metric headline strip
+     * Signature element: Multi-panel SVG architecture schematics for every Looped LLM paradigm & key paper
+     * Chart types: Paradigm evolution flow, 5-architecture schematic comparison, 2x vs 4x benchmark dumbbell/bar chart
+     */
+    :root {
+      --paper: #FFFFFF;
+      --ink: #111827;
+      --ink2: #374151;
+      --mute: #4B5563;
+      --hair: #E5E7EB;
+      --accent: #2563EB;
+      --accent-text: #1E40AF;
+      --accent-2: #0D9488;
+      --accent-2-text: #115E59;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      font-size: 16px;
+      background: var(--paper);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      padding: 64px clamp(24px, 10vw, 108px) 92px;
+      font-family: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 16px;
+      line-height: 1.72;
+      color: var(--ink2);
+      background: var(--paper);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: 24px;
+    }
+
+    .col-full { grid-column: 1 / -1; }
+    .col-wide { grid-column: 1 / span 10; }
+    .col-left { grid-column: 1 / span 4; }
+    .col-right { grid-column: 5 / span 8; }
+    .measure { max-width: 68ch; }
+
+    h1 {
+      font-family: "Space Grotesk", "Noto Sans SC", sans-serif;
+      font-size: clamp(34px, 4vw, 50px);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      margin: 0 0 18px;
+      text-wrap: balance;
+    }
+
+    .deck {
+      font-size: 17.5px;
+      line-height: 1.65;
+      color: var(--ink2);
+      margin: 0 0 32px;
+      max-width: 66ch;
+    }
+
+    h2 {
+      font-family: "Space Grotesk", "Noto Sans SC", sans-serif;
+      font-size: clamp(23px, 2.4vw, 29px);
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      margin: 0 0 16px;
+      text-wrap: balance;
+    }
+
+    h3 {
+      font-family: "Space Grotesk", "Noto Sans SC", sans-serif;
+      font-size: 18px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--ink);
+      margin: 0 0 8px;
+    }
+
+    p { margin: 0 0 15px; }
+    p:last-child { margin-bottom: 0; }
+
+    a {
+      color: var(--accent-text);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+    a:hover { color: var(--ink); }
+
+    .sec {
+      margin-top: 66px;
+      padding-top: 32px;
+      border-top: 1px solid var(--hair);
+    }
+
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 24px;
+      padding: 22px 0 10px;
+      border-top: 2px solid var(--ink);
+      border-bottom: 1px solid var(--hair);
+    }
+
+    .metric-val {
+      font-family: "Space Grotesk", "Noto Sans SC", sans-serif;
+      font-size: clamp(24px, 2.6vw, 34px);
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--accent-text);
+      margin-bottom: 6px;
+      white-space: nowrap;
+    }
+    .metric-val.teal { color: var(--accent-2-text); }
+
+    .metric-desc {
+      font-size: 14px;
+      line-height: 1.48;
+      color: var(--mute);
+    }
+
+    figure { margin: 32px 0 36px; padding: 0; }
+
+    .fig-title {
+      font-family: "Space Grotesk", "Noto Sans SC", sans-serif;
+      font-size: 18.5px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--ink);
+      margin: 0 0 14px;
+    }
+
+    figure svg { display: block; width: 100%; height: auto; }
+
+    figcaption {
+      margin-top: 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--mute);
+      border-top: 1px solid var(--hair);
+      padding-top: 10px;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 28px 36px;
+      margin-top: 24px;
+    }
+
+    .strip-item {
+      border-top: 1px solid var(--hair);
+      padding-top: 16px;
+    }
+
+    .table-wrap { width: 100%; overflow-x: auto; margin: 20px 0 8px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14.5px;
+      line-height: 1.55;
+      text-align: left;
+    }
+
+    thead th {
+      font-family: "JetBrains Mono", "Noto Sans SC", monospace;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--mute);
+      padding: 10px 14px 10px 0;
+      border-bottom: 2px solid var(--ink);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 13px 14px 13px 0;
+      border-bottom: 1px solid var(--hair);
+      vertical-align: top;
+      color: var(--ink2);
+    }
+
+    tbody td:first-child { font-weight: 600; color: var(--ink); }
+
+    .num {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 13.5px;
+      white-space: nowrap;
+      color: var(--ink);
+    }
+
+    blockquote {
+      margin: 40px 0 0;
+      padding: 18px 0 18px 26px;
+      border-left: 3px solid var(--ink);
+      font-family: "Space Grotesk", "Noto Sans SC", sans-serif;
+      font-size: clamp(19px, 2.1vw, 24px);
+      font-weight: 500;
+      line-height: 1.45;
+      color: var(--ink);
+      max-width: 60ch;
+    }
+
+    ol.sources {
+      margin: 16px 0 0;
+      padding-left: 22px;
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--ink2);
+    }
+    ol.sources li { margin-bottom: 7px; }
+
+    @media (max-width: 900px) {
+      .col-wide, .col-left, .col-right { grid-column: 1 / -1; }
+      .metrics-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Hero -->
+  <header class="grid">
+    <div class="col-wide">
+      <h1>Looped LLM 图文综述：循环大语言模型的演进脉络、流派架构与优缺点全景</h1>
+      <p class="deck">
+        在不增加参数量的前提下，通过共享 Transformer 层反复迭代来换取更深的推理计算，是近年来大模型突破“参数规模瓶颈”的重要方向。本综述结合
+        <a href="https://arxiv.org/html/2611.31094v1" target="_blank" rel="noopener noreferrer">LoopRes（arXiv:2611.31094v1）</a>
+        的统一基准评测与相关文献，为每一个技术流派及代表论文绘制架构图解，梳理从 2019 年 Universal Transformers 到 2026 年 LoopRes 的完整演进史。
+      </p>
+    </div>
+
+    <div class="col-full">
+      <div class="metrics-strip">
+        <div>
+          <div class="metric-val">4 大流派</div>
+          <div class="metric-desc">局部层循环、整栈直接接力、输入重注入、跨轮状态聚合，最终演进至无损块检索</div>
+        </div>
+        <div>
+          <div class="metric-val teal">2 大范式</div>
+          <div class="metric-desc">从早期的“从头预训练循环模型”转向低成本“微调改造预训练 LLM”</div>
+        </div>
+        <div>
+          <div class="metric-val">43.2 → 55.8</div>
+          <div class="metric-desc">在 Qwen3-1.7B 2× 等算力下，LoopRes 将 7 项基准均分拉升 +29.1%（此前 SOTA 为 49.2）</div>
+        </div>
+        <div>
+          <div class="metric-val teal">1 个瓶颈</div>
+          <div class="metric-desc">所有前作共性短板：将多轮历史压进单一窄通道，导致深循环难以有效利用早轮特征</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Section 1: Evolution Timeline & Paradigm Shift -->
+  <section class="sec grid">
+    <div class="col-left">
+      <h2>从理论起源到范式跃迁：七年演进主线</h2>
+    </div>
+    <div class="col-right measure">
+      <p>
+        循环 Transformer 的思想最早源自 <strong>Universal Transformers</strong>（Dehghani et al., 2019），随后 Giannou 等（2023）与 Saunshi 等（2025）从理论上证明循环网络能够模拟可编程计算机，并在合成推理任务上逼近更深的非循环模型。
+      </p>
+      <p>
+        当研究重心转向大语言模型时，社区经历了两次关键转向：先是在训练方式上，发现从头预训练循环 LLM（如 <a href="https://arxiv.org/abs/2502.05171" target="_blank" rel="noopener noreferrer">Huginn</a>、<a href="https://arxiv.org/abs/2510.25741" target="_blank" rel="noopener noreferrer">Ouro</a>）成本高且同等算力下性价比偏低（<a href="https://arxiv.org/abs/2609.01343" target="_blank" rel="noopener noreferrer">SMELT, 2026</a>），从而转向<strong>直接微调预训练 LLM</strong>（如 <a href="https://arxiv.org/abs/2610.00673" target="_blank" rel="noopener noreferrer">CloseLoop</a>、<a href="https://arxiv.org/abs/2609.35748" target="_blank" rel="noopener noreferrer">TaH2</a>）；随后在连接机制上，从“单线接力/窄通道聚合”跃迁到 <a href="https://arxiv.org/html/2611.31094v1" target="_blank" rel="noopener noreferrer">LoopRes</a> 的“无损历史块按需检索”。
+      </p>
+    </div>
+
+    <div class="col-full">
+      <figure>
+        <div class="fig-title">Looped LLM 演进路线：信息通道从“单线压缩”逐步打开为“窗口内无损检索”</div>
+        <svg viewBox="0 0 720 260" width="100%" role="img" aria-label="Looped LLM 演进路线图">
+          <defs>
+            <marker id="arr1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#111827"/>
+            </marker>
+            <marker id="arr1-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB"/>
+            </marker>
+          </defs>
+
+          <!-- Timeline spine -->
+          <line x1="24" y1="68" x2="696" y2="68" stroke="#CBD5E1" stroke-width="2"/>
+
+          <!-- Stage 1 -->
+          <circle cx="88" cy="68" r="7" fill="#111827"/>
+          <text x="88" y="42" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="600" fill="#111827">2019–2023</text>
+          <rect x="20" y="92" width="136" height="142" rx="4" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+          <text x="88" y="118" text-anchor="middle" font-family="Space Grotesk, Noto Sans SC, sans-serif" font-size="14" font-weight="700" fill="#111827">理论与早期探索</text>
+          <text x="88" y="142" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12.5" fill="#374151">Universal Transf.</text>
+          <text x="88" y="162" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12.5" fill="#374151">WideNet / SeqShare</text>
+          <text x="88" y="192" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#4B5563">验证图灵完备性</text>
+          <text x="88" y="212" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#4B5563">多为小模型从头训</text>
+
+          <!-- Stage 2 -->
+          <circle cx="256" cy="68" r="7" fill="#111827"/>
+          <text x="256" y="42" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="600" fill="#111827">2025</text>
+          <rect x="180" y="92" width="152" height="142" rx="4" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+          <text x="256" y="118" text-anchor="middle" font-family="Space Grotesk, Noto Sans SC, sans-serif" font-size="14" font-weight="700" fill="#111827">LLM 循环化起步</text>
+          <text x="256" y="142" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12.5" fill="#374151">Huginn · Ouro</text>
+          <text x="256" y="162" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12.5" fill="#374151">Prelude-Core-Coda</text>
+          <text x="256" y="192" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#4B5563">确立三段骨架与早退</text>
+          <text x="256" y="212" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#4B5563">但从头预训练太昂贵</text>
+
+          <!-- Stage 3 -->
+          <circle cx="436" cy="68" r="7" fill="#0D9488"/>
+          <text x="436" y="42" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="600" fill="#115E59">2026 前期</text>
+          <rect x="356" y="92" width="160" height="142" rx="4" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.3"/>
+          <text x="436" y="118" text-anchor="middle" font-family="Space Grotesk, Noto Sans SC, sans-serif" font-size="14" font-weight="700" fill="#115E59">微调改造 + 聚合</text>
+          <text x="436" y="142" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12.5" fill="#374151">BRT · CloseLoop · TaH2</text>
+          <text x="436" y="162" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12.5" fill="#374151">Hyperloop · InfiLoop</text>
+          <text x="436" y="192" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#115E59">低成本微调成熟 LLM</text>
+          <text x="436" y="212" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#115E59">仍受限于窄通道摘要</text>
+
+          <!-- Stage 4 -->
+          <circle cx="622" cy="68" r="8" fill="#2563EB"/>
+          <text x="622" y="42" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="700" fill="#1E40AF">2026.11</text>
+          <rect x="540" y="92" width="164" height="142" rx="4" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.6"/>
+          <text x="622" y="118" text-anchor="middle" font-family="Space Grotesk, Noto Sans SC, sans-serif" font-size="14" font-weight="700" fill="#1E40AF">LoopRes 破局</text>
+          <text x="622" y="142" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12.5" fill="#1E40AF">Loop Residuals</text>
+          <text x="622" y="162" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12.5" fill="#1E40AF">W=1 窗口 + 双路 Key</text>
+          <text x="622" y="192" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#1E40AF">保留近期独立块输出</text>
+          <text x="622" y="212" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#1E40AF">4B 反超 8B SFT</text>
+        </svg>
+        <figcaption>依据 <a href="https://arxiv.org/html/2611.31094v1" target="_blank" rel="noopener noreferrer">arXiv:2611.31094v1</a> Section 1 与 Section 4 整理。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- Section 2: Visual Schematics for Every Paradigm & Paper -->
+  <section class="sec grid">
+    <div class="col-wide measure">
+      <h2>五大架构图解：每个流派与代表论文的数据流长什么样</h2>
+      <p>
+        理解所有 Looped LLM 论文差异的唯一钥匙，就是看<strong>“第 $t$ 轮循环的输入到底是怎么拼出来的”</strong>。下面两张结构图把四大传统流派的代表论文与最新的 LoopRes 放在同一尺度下对比。
+      </p>
+    </div>
+
+    <div class="col-full">
+      <figure>
+        <div class="fig-title">前代四大流派（BRT、Ouro、Huginn/CloseLoop、Hyperloop/InfiLoop）都把历史压成窄通道</div>
+        <svg viewBox="0 0 720 440" width="100%" role="img" aria-label="四大传统 Looped LLM 流派与代表论文结构图">
+          <defs>
+            <marker id="a-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#374151"/>
+            </marker>
+            <marker id="a-t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#0D9488"/>
+            </marker>
+          </defs>
+
+          <!-- Panel 1: Layer Loops (BRT / Sequence Sharing) -->
+          <rect x="12" y="12" width="340" height="202" rx="6" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+          <text x="26" y="36" font-family="Space Grotesk, Noto Sans SC, sans-serif" font-size="14.5" font-weight="700" fill="#111827">1. Layer Loops：BRT · Sequence Sharing</text>
+          <text x="26" y="55" font-family="Noto Sans SC, sans-serif" font-size="12.5" fill="#4B5563">每块原地递归跑 L 遍，再交给下一块（无跨轮连接）</text>
+
+          <rect x="34" y="100" width="84" height="52" rx="4" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+          <text x="76" y="123" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="600" fill="#111827">Block 1</text>
+          <text x="76" y="141" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#4B5563">局部循环</text>
+          <path d="M 96 100 C 96 72, 56 72, 56 96" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#a-g)"/>
+          <text x="76" y="74" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#111827">×L</text>
+
+          <line x1="118" y1="126" x2="144" y2="126" stroke="#374151" stroke-width="1.4" marker-end="url(#a-g)"/>
+
+          <rect x="148" y="100" width="84" height="52" rx="4" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+          <text x="190" y="123" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="600" fill="#111827">Block 2</text>
+          <text x="190" y="141" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#4B5563">局部循环</text>
+          <path d="M 210 100 C 210 72, 170 72, 170 96" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#a-g)"/>
+          <text x="190" y="74" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#111827">×L</text>
+
+          <line x1="232" y1="126" x2="258" y2="126" stroke="#374151" stroke-width="1.4" marker-end="url(#a-g)"/>
+          <rect x="262" y="106" width="72" height="40" rx="4" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.2"/>
+          <text x="298" y="130" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12.5" fill="#374151">Coda</text>
+
+          <text x="26" y="194" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#4B5563">缺点：块间仍用普通残差，4× 算力下易退化（49.2→47.9）</text>
+
+          <!-- Panel 2: Direct Looping (Ouro / WideNet / TaH) -->
+          <rect x="368" y="12" width="340" height="202" rx="6" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+          <text x="382" y="36" font-family="Space Grotesk, Noto Sans SC, sans-serif" font-size="14.5" font-weight="700" fill="#111827">2. Direct Looping：Ouro · WideNet · TaH</text>
+          <text x="382" y="55" font-family="Noto Sans SC, sans-serif" font-size="12.5" fill="#4B5563">全栈末层直接喂给下一轮首层（Ouro 含早退门控）</text>
+
+          <rect x="384" y="102" width="60" height="44" rx="4" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.2"/>
+          <text x="414" y="128" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#374151">Embed</text>
+          <line x1="444" y1="124" x2="466" y2="124" stroke="#374151" stroke-width="1.4" marker-end="url(#a-g)"/>
+
+          <rect x="470" y="96" width="128" height="56" rx="4" fill="#FFFFFF" stroke="#111827" stroke-width="1.5"/>
+          <text x="534" y="120" text-anchor="middle" font-family="Space Grotesk, Noto Sans SC, sans-serif" font-size="13" font-weight="700" fill="#111827">全栈 Transformer</text>
+          <text x="534" y="139" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#4B5563">h_t = Stack(h_{t-1})</text>
+          <path d="M 568 96 C 568 68, 500 68, 500 92" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#a-g)"/>
+          <text x="534" y="72" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#111827">直接接力</text>
+
+          <line x1="598" y1="124" x2="622" y2="124" stroke="#374151" stroke-width="1.4" marker-end="url(#a-g)"/>
+          <rect x="626" y="102" width="66" height="44" rx="4" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.2"/>
+          <text x="659" y="121" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#374151">Early</text>
+          <text x="659" y="137" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#374151">Exit</text>
+
+          <text x="382" y="194" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#4B5563">缺点：易遗忘原始输入，微调改造预训练 LLM 时掉分严重</text>
+
+          <!-- Panel 3: Input Injection (Huginn / Parcae / CloseLoop / TaH2) -->
+          <rect x="12" y="228" width="340" height="200" rx="6" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.2"/>
+          <text x="26" y="252" font-family="Space Grotesk, Noto Sans SC, sans-serif" font-size="14.5" font-weight="700" fill="#115E59">3. Input Injection：Huginn · CloseLoop · TaH2</text>
+          <text x="26" y="271" font-family="Noto Sans SC, sans-serif" font-size="12.5" fill="#374151">每轮把初始输入 e 或 Prelude 输出 p 重新混入</text>
+
+          <rect x="28" y="314" width="64" height="48" rx="4" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.3"/>
+          <text x="60" y="335" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12.5" font-weight="600" fill="#115E59">Prelude</text>
+          <text x="60" y="352" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#4B5563">输出 p</text>
+
+          <line x1="92" y1="338" x2="112" y2="338" stroke="#0D9488" stroke-width="1.4" marker-end="url(#a-t)"/>
+          <circle cx="126" cy="338" r="12" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.4"/>
+          <text x="126" y="343" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" font-weight="700" fill="#115E59">+</text>
+
+          <line x1="138" y1="338" x2="158" y2="338" stroke="#0D9488" stroke-width="1.4" marker-end="url(#a-t)"/>
+          <rect x="162" y="314" width="96" height="48" rx="4" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.5"/>
+          <text x="210" y="335" text-anchor="middle" font-family="Space Grotesk, Noto Sans SC, sans-serif" font-size="13" font-weight="700" fill="#115E59">Core 循环</text>
+          <text x="210" y="352" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#4B5563">Huginn 适配器</text>
+
+          <!-- Feedback loop to + -->
+          <path d="M 210 314 L 210 290 L 126 290 L 126 322" fill="none" stroke="#0D9488" stroke-width="1.4" marker-end="url(#a-t)"/>
+          <line x1="258" y1="338" x2="276" y2="338" stroke="#0D9488" stroke-width="1.4" marker-end="url(#a-t)"/>
+          <rect x="280" y="314" width="58" height="48" rx="4" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.2"/>
+          <text x="309" y="342" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12.5" fill="#374151">Coda</text>
+
+          <text x="26" y="408" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#115E59">特点：保留底层语义更稳（Huginn 49.0），但仍是单通道</text>
+
+          <!-- Panel 4: Cross-loop Aggregation (Hyperloop / WMRE / InfiLoop) -->
+          <rect x="368" y="228" width="340" height="200" rx="6" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+          <text x="382" y="252" font-family="Space Grotesk, Noto Sans SC, sans-serif" font-size="14.5" font-weight="700" fill="#111827">4. Cross-loop Agg：Hyperloop · InfiLoop · WMRE</text>
+          <text x="382" y="271" font-family="Noto Sans SC, sans-serif" font-size="12.5" fill="#4B5563">将多轮输出先融合为摘要/多流，再喂给下一轮</text>
+
+          <rect x="384" y="294" width="68" height="24" rx="3" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.2"/>
+          <text x="418" y="310" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#374151">Loop 1</text>
+          <rect x="384" y="324" width="68" height="24" rx="3" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.2"/>
+          <text x="418" y="340" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#374151">Loop 2</text>
+          <rect x="384" y="354" width="68" height="24" rx="3" fill="#FFFFFF" stroke="#9CA3AF" stroke-width="1.2"/>
+          <text x="418" y="370" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#374151">Loop t-1</text>
+
+          <line x1="452" y1="306" x2="484" y2="332" stroke="#374151" stroke-width="1.3" marker-end="url(#a-g)"/>
+          <line x1="452" y1="336" x2="484" y2="336" stroke="#374151" stroke-width="1.3" marker-end="url(#a-g)"/>
+          <line x1="452" y1="366" x2="484" y2="340" stroke="#374151" stroke-width="1.3" marker-end="url(#a-g)"/>
+
+          <rect x="488" y="308" width="96" height="56" rx="4" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+          <text x="536" y="331" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12.5" font-weight="600" fill="#111827">融合摘要</text>
+          <text x="536" y="350" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#4B5563">多流 / 衰减均值</text>
+
+          <line x1="584" y1="336" x2="608" y2="336" stroke="#374151" stroke-width="1.4" marker-end="url(#a-g)"/>
+          <rect x="612" y="312" width="80" height="48" rx="4" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+          <text x="652" y="340" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="600" fill="#111827">Loop t</text>
+
+          <text x="382" y="408" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#4B5563">缺点：轮前仍先压成固定摘要，4× 算力后增益停滞</text>
+        </svg>
+        <figcaption>依据 <a href="https://arxiv.org/html/2611.31094v1" target="_blank" rel="noopener noreferrer">arXiv:2611.31094v1</a> Section 4 与 Appendix A.2 各基线实现原理绘制。</figcaption>
+      </figure>
+    </div>
+
+    <div class="col-full">
+      <figure>
+        <div class="fig-title">LoopRes 的结构突破：保留 W=1 窗口内全部独立块，每个子层用双路 Key 按需检索</div>
+        <svg viewBox="0 0 720 226" width="100%" role="img" aria-label="LoopRes 无损窗口检索结构图">
+          <defs>
+            <marker id="a-b2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB"/>
+            </marker>
+          </defs>
+
+          <rect x="12" y="14" width="696" height="196" rx="6" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.6"/>
+          <text x="28" y="40" font-family="Space Grotesk, Noto Sans SC, sans-serif" font-size="15" font-weight="700" fill="#1E40AF">5. LoopRes (2026)：Prelude 锚点 + W=1 独立块池 + 双路 Attention 按需检索</text>
+
+          <!-- Independent Sources -->
+          <rect x="28" y="64" width="124" height="34" rx="3" fill="#FFFFFF" stroke="#111827" stroke-width="1.3"/>
+          <text x="90" y="85" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#111827">prelude (k_p)</text>
+
+          <rect x="28" y="106" width="124" height="34" rx="3" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.3"/>
+          <text x="90" y="127" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#1E40AF">上 1 轮块 (k_b)</text>
+
+          <rect x="28" y="148" width="124" height="34" rx="3" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.3"/>
+          <text x="90" y="169" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#115E59">本轮块+x (k_u)</text>
+
+          <!-- Arrows to static_read -->
+          <line x1="152" y1="81" x2="210" y2="112" stroke="#2563EB" stroke-width="1.4" marker-end="url(#a-b2)"/>
+          <line x1="152" y1="123" x2="210" y2="123" stroke="#2563EB" stroke-width="1.4" marker-end="url(#a-b2)"/>
+          <line x1="152" y1="165" x2="210" y2="134" stroke="#2563EB" stroke-width="1.4" marker-end="url(#a-b2)"/>
+
+          <!-- static_read box -->
+          <rect x="216" y="72" width="212" height="102" rx="4" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.6"/>
+          <text x="322" y="98" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13.5" font-weight="700" fill="#1E40AF">static_read 双路打分</text>
+          <text x="322" y="122" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12.5" fill="#1E40AF">1) static_key · query（坐标）</text>
+          <text x="322" y="142" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12.5" fill="#115E59">2) RMSNorm(v) · val_q（内容）</text>
+          <text x="322" y="162" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#4B5563">Softmax 加权聚合（零显存堆叠）</text>
+
+          <line x1="428" y1="123" x2="468" y2="123" stroke="#2563EB" stroke-width="1.5" marker-end="url(#a-b2)"/>
+
+          <!-- Core Sublayer -->
+          <rect x="474" y="84" width="114" height="78" rx="4" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+          <text x="531" y="113" text-anchor="middle" font-family="Space Grotesk, Noto Sans SC, sans-serif" font-size="13.5" font-weight="700" fill="#111827">Core 子层</text>
+          <text x="531" y="135" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#374151">Attn / MLP</text>
+          <text x="531" y="152" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#4B5563">增量加回 x</text>
+
+          <line x1="588" y1="123" x2="622" y2="123" stroke="#2563EB" stroke-width="1.5" marker-end="url(#a-b2)"/>
+          <rect x="628" y="92" width="64" height="62" rx="4" fill="#FFFFFF" stroke="#111827" stroke-width="1.4"/>
+          <text x="660" y="118" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12.5" font-weight="600" fill="#111827">Readout</text>
+          <text x="660" y="138" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="12" fill="#4B5563">+ Coda</text>
+        </svg>
+        <figcaption>LoopRes 不在轮间压缩状态，而是将窗口内所有独立块暴露给每一层的子层直接按需检索。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- Section 3: Quantitative Benchmark Chart -->
+  <section class="sec grid">
+    <div class="col-wide measure">
+      <h2>等算力实证对比：从 2× 到 4× 计算量，谁真的把算力转化成了智力？</h2>
+      <p>
+        在 <a href="https://arxiv.org/html/2611.31094v1" target="_blank" rel="noopener noreferrer">Table 1</a> 的统一微调评测中（`Qwen3-1.7B-Base`，7 个数学与代码基准均值），不同流派在加倍循环计算量后的表现分化极大：部分全栈循环甚至低于不循环的 SFT 基线，局部循环与摘要聚合在 `4×` 时出现饱和或倒退，唯有 LoopRes 持续把算力转化为大幅领先。
+      </p>
+    </div>
+
+    <div class="col-full">
+      <figure>
+        <div class="fig-title">LoopRes 在 2× 与 4× 计算量下分别达到 55.8 与 57.8，增益超过所有前代流派两倍以上</div>
+        <svg viewBox="0 0 720 430" width="100%" role="img" aria-label="各 Looped LLM 方法在 2x 与 4x 计算量下的平均得分对比">
+          <!-- Legend -->
+          <circle cx="176" cy="20" r="6" fill="#93C5FD" stroke="#2563EB" stroke-width="1.5"/>
+          <text x="190" y="25" font-family="Noto Sans SC, sans-serif" font-size="13.5" fill="#111827">2× 计算量得分</text>
+          <circle cx="320" cy="20" r="6" fill="#1E40AF"/>
+          <text x="334" y="25" font-family="Noto Sans SC, sans-serif" font-size="13.5" fill="#111827">4× 计算量得分</text>
+          <line x1="464" y1="20" x2="492" y2="20" stroke="#DC2626" stroke-width="1.6" stroke-dasharray="4 3"/>
+          <text x="500" y="25" font-family="Noto Sans SC, sans-serif" font-size="13.5" fill="#991B1B">SFT 1× 基线 (43.2)</text>
+
+          <!-- Plot area: x from 170 (score 38) to 640 (score 60) => scale = 470 / 22 = 21.36 px per point -->
+          <!-- Grid lines: 40, 45, 50, 55, 60 -->
+          <line x1="212.7" y1="46" x2="212.7" y2="376" stroke="#E5E7EB" stroke-width="1"/>
+          <line x1="319.5" y1="46" x2="319.5" y2="376" stroke="#E5E7EB" stroke-width="1"/>
+          <line x1="426.4" y1="46" x2="426.4" y2="376" stroke="#E5E7EB" stroke-width="1"/>
+          <line x1="533.2" y1="46" x2="533.2" y2="376" stroke="#E5E7EB" stroke-width="1"/>
+          <line x1="640.0" y1="46" x2="640.0" y2="376" stroke="#E5E7EB" stroke-width="1"/>
+
+          <!-- SFT Baseline vertical dashed line at 43.2 -> 170 + (43.2-38)*21.36 = 281.1 -->
+          <line x1="281.1" y1="46" x2="281.1" y2="376" stroke="#DC2626" stroke-width="1.6" stroke-dasharray="4 3"/>
+
+          <!-- Axis ticks -->
+          <text x="212.7" y="396" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#4B5563">40</text>
+          <text x="319.5" y="396" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#4B5563">45</text>
+          <text x="426.4" y="396" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#4B5563">50</text>
+          <text x="533.2" y="396" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#4B5563">55</text>
+          <text x="640.0" y="396" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#4B5563">60</text>
+          <text x="426" y="420" text-anchor="middle" font-family="Noto Sans SC, sans-serif" font-size="13" fill="#4B5563">7 个数学与代码基准平均分（pass@1）</text>
+
+          <!-- Rows: y starts at 66, step 38 -->
+          <!-- 1. LoopRes: 55.8 -> 550.3, 57.8 -> 593.0 -->
+          <text x="156" y="71" text-anchor="end" font-family="Space Grotesk, Noto Sans SC, sans-serif" font-size="14.5" font-weight="700" fill="#1E40AF">LoopRes (本文)</text>
+          <line x1="550.3" y1="66" x2="593.0" y2="66" stroke="#2563EB" stroke-width="3"/>
+          <circle cx="550.3" cy="66" r="6" fill="#93C5FD" stroke="#2563EB" stroke-width="1.5"/>
+          <circle cx="593.0" cy="66" r="6.5" fill="#1E40AF"/>
+          <text x="605" y="71" font-family="JetBrains Mono, monospace" font-size="13.5" font-weight="700" fill="#1E40AF">55.8 → 57.8</text>
+
+          <!-- 2. Huginn: 49.0 -> 405.0, 51.8 -> 464.8 -->
+          <text x="156" y="109" text-anchor="end" font-family="Noto Sans SC, sans-serif" font-size="14" fill="#111827">Huginn (注入)</text>
+          <line x1="405.0" y1="104" x2="464.8" y2="104" stroke="#94A3B8" stroke-width="2.5"/>
+          <circle cx="405.0" cy="104" r="5.5" fill="#93C5FD" stroke="#2563EB" stroke-width="1.4"/>
+          <circle cx="464.8" cy="104" r="6" fill="#1E40AF"/>
+          <text x="477" y="109" font-family="JetBrains Mono, monospace" font-size="13" fill="#374151">49.0 → 51.8</text>
+
+          <!-- 3. BRT: 49.2 -> 409.3, 47.9 -> 381.5 -->
+          <text x="156" y="147" text-anchor="end" font-family="Noto Sans SC, sans-serif" font-size="14" fill="#111827">BRT (局部块)</text>
+          <line x1="381.5" y1="142" x2="409.3" y2="142" stroke="#F87171" stroke-width="2.5"/>
+          <circle cx="381.5" cy="142" r="6" fill="#1E40AF"/>
+          <circle cx="409.3" cy="142" r="5.5" fill="#93C5FD" stroke="#2563EB" stroke-width="1.4"/>
+          <text x="421" y="147" font-family="JetBrains Mono, monospace" font-size="13" fill="#991B1B">49.2 → 47.9 (退化)</text>
+
+          <!-- 4. Hyperloop: 48.8 -> 400.7, 48.9 -> 402.9 -->
+          <text x="156" y="185" text-anchor="end" font-family="Noto Sans SC, sans-serif" font-size="14" fill="#111827">Hyperloop (聚合)</text>
+          <circle cx="400.7" cy="180" r="5.5" fill="#93C5FD" stroke="#2563EB" stroke-width="1.4"/>
+          <circle cx="402.9" cy="180" r="6" fill="#1E40AF"/>
+          <text x="415" y="185" font-family="JetBrains Mono, monospace" font-size="13" fill="#374151">48.8 → 48.9</text>
+
+          <!-- 5. CloseLoop: 45.8 -> 336.6, 47.4 -> 370.8 -->
+          <text x="156" y="223" text-anchor="end" font-family="Noto Sans SC, sans-serif" font-size="14" fill="#111827">CloseLoop (注入)</text>
+          <line x1="336.6" y1="218" x2="370.8" y2="218" stroke="#94A3B8" stroke-width="2.5"/>
+          <circle cx="336.6" cy="218" r="5.5" fill="#93C5FD" stroke="#2563EB" stroke-width="1.4"/>
+          <circle cx="370.8" cy="218" r="6" fill="#1E40AF"/>
+          <text x="383" y="223" font-family="JetBrains Mono, monospace" font-size="13" fill="#374151">45.8 → 47.4</text>
+
+          <!-- 6. TaH2-fixed: 45.0 -> 319.5, 46.8 -> 358.0 -->
+          <text x="156" y="261" text-anchor="end" font-family="Noto Sans SC, sans-serif" font-size="14" fill="#111827">TaH2-fixed (注入)</text>
+          <line x1="319.5" y1="256" x2="358.0" y2="256" stroke="#94A3B8" stroke-width="2.5"/>
+          <circle cx="319.5" cy="256" r="5.5" fill="#93C5FD" stroke="#2563EB" stroke-width="1.4"/>
+          <circle cx="358.0" cy="256" r="6" fill="#1E40AF"/>
+          <text x="370" y="261" font-family="JetBrains Mono, monospace" font-size="13" fill="#374151">45.0 → 46.8</text>
+
+          <!-- 7. WMRE: 43.8 -> 293.9, 43.4 -> 285.3 -->
+          <text x="156" y="299" text-anchor="end" font-family="Noto Sans SC, sans-serif" font-size="14" fill="#111827">WMRE (聚合)</text>
+          <line x1="285.3" y1="294" x2="293.9" y2="294" stroke="#F87171" stroke-width="2.5"/>
+          <circle cx="285.3" cy="294" r="6" fill="#1E40AF"/>
+          <circle cx="293.9" cy="294" r="5.5" fill="#93C5FD" stroke="#2563EB" stroke-width="1.4"/>
+          <text x="306" y="299" font-family="JetBrains Mono, monospace" font-size="13" fill="#374151">43.8 → 43.4</text>
+
+          <!-- 8. InfiLoop: 43.5 -> 287.5, 43.6 -> 289.6 -->
+          <text x="156" y="337" text-anchor="end" font-family="Noto Sans SC, sans-serif" font-size="14" fill="#111827">InfiLoop (聚合)</text>
+          <circle cx="287.5" cy="332" r="5.5" fill="#93C5FD" stroke="#2563EB" stroke-width="1.4"/>
+          <circle cx="289.6" cy="332" r="6" fill="#1E40AF"/>
+          <text x="302" y="337" font-family="JetBrains Mono, monospace" font-size="13" fill="#374151">43.5 → 43.6</text>
+
+          <!-- 9. Ouro: 42.9 -> 274.7, 42.3 -> 261.8 -->
+          <text x="156" y="375" text-anchor="end" font-family="Noto Sans SC, sans-serif" font-size="14" fill="#111827">Ouro (直接接力)</text>
+          <line x1="261.8" y1="370" x2="274.7" y2="370" stroke="#F87171" stroke-width="2.5"/>
+          <circle cx="261.8" cy="370" r="6" fill="#1E40AF"/>
+          <circle cx="274.7" cy="370" r="5.5" fill="#93C5FD" stroke="#2563EB" stroke-width="1.4"/>
+          <text x="287" y="375" font-family="JetBrains Mono, monospace" font-size="13" fill="#991B1B">42.9 → 42.3 (低于 SFT)</text>
+        </svg>
+        <figcaption>数据来源：<a href="https://arxiv.org/html/2611.31094v1" target="_blank" rel="noopener noreferrer">LoopRes Table 1</a>（Qwen3-1.7B-Base，MATH500、OlympiadBench、AMC23、AIME25/26、HE+、MBPP+ 均分）。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- Section 4: Pros & Cons Matrix -->
+  <section class="sec grid">
+    <div class="col-wide measure">
+      <h2>四大流派代表论文优缺点速查表</h2>
+      <p>
+        从工程落地和科研演进的视角来看，各流派并非绝对的谁取代谁，而是在<strong>信息无损度、训练稳定性、显存/推理代价</strong>三者之间做不同取舍。
+      </p>
+    </div>
+
+    <div class="col-full">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>流派与代表论文</th>
+              <th>核心机制</th>
+              <th>主要优点</th>
+              <th>核心短板与局限</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Layer Loops<br>BRT (2026) · SeqShare</td>
+              <td>连续层划块，每块原地递归执行 $L$ 次</td>
+              <td>无需修改跨层残差结构，几乎零额外参数</td>
+              <td>缺少跨轮记忆通道；深循环（4×）下容易过拟合或退化</td>
+            </tr>
+            <tr>
+              <td>Direct Looping<br><a href="https://arxiv.org/abs/2510.25741" target="_blank" rel="noopener noreferrer">Ouro (2025)</a> · WideNet · TaH</td>
+              <td>末层输出直接喂回首层（Ouro 含早退门控）</td>
+              <td>逻辑贴近标准前向；TaH 可仅对高难 token 加深循环</td>
+              <td>循环深了易遗忘底层特征；微调预训练模型时性能易低于 SFT</td>
+            </tr>
+            <tr>
+              <td>Input Injection<br><a href="https://arxiv.org/abs/2502.05171" target="_blank" rel="noopener noreferrer">Huginn</a> · <a href="https://arxiv.org/abs/2610.00673" target="_blank" rel="noopener noreferrer">CloseLoop</a> · <a href="https://arxiv.org/abs/2609.35748" target="_blank" rel="noopener noreferrer">TaH2</a></td>
+              <td>每轮重新注入初始输入或 Prelude 输出</td>
+              <td>锚定底层语义，微调稳定性明显优于 Direct Looping</td>
+              <td>前序各轮仍被压缩成单一状态，无法按需回溯某轮某块</td>
+            </tr>
+            <tr>
+              <td>Cross-loop Agg<br><a href="https://arxiv.org/abs/2604.21254" target="_blank" rel="noopener noreferrer">Hyperloop</a> · <a href="https://arxiv.org/abs/2610.11570" target="_blank" rel="noopener noreferrer">InfiLoop</a> · <a href="https://arxiv.org/abs/2609.36636" target="_blank" rel="noopener noreferrer">WMRE</a></td>
+              <td>多条并行流、差分滞后或时间衰减摘要聚合</td>
+              <td>能显式保留部分历史轮次的趋势或差异信号</td>
+              <td>本质仍是轮前先压缩摘要，4× 计算量时提升几乎停滞</td>
+            </tr>
+            <tr>
+              <td>Loop Residuals<br><a href="https://arxiv.org/html/2611.31094v1" target="_blank" rel="noopener noreferrer">LoopRes (2026)</a></td>
+              <td>W=1 窗口保留独立块 + static_key/RMSNorm 双路检索</td>
+              <td>无损检索近期块，显著提升推理与 Test-Time Scaling</td>
+              <td>推理需按 <code>(layer, step)</code> 独立存 KV-Cache；需 Triton 内核控显存</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="col-wide">
+      <blockquote>
+        Looped LLM 的演进本质，就是不断拓宽“跨轮次信息通道”的历史——从单线接力，到状态摘要，再到窗口内的无损按需检索。
+      </blockquote>
+    </div>
+  </section>
+
+  <!-- Section 5: Open Challenges -->
+  <section class="sec grid">
+    <div class="col-left">
+      <h2>局限性与未来方向</h2>
+    </div>
+    <div class="col-right">
+      <div class="two-col" style="margin-top: 0;">
+        <div class="strip-item" style="border-top: none; padding-top: 0;">
+          <h3>通用任务与 RL 结合</h3>
+          <p>现有强结论主要来自数学与代码 SFT；由于 LoopRes 在长思考输出下达到同等分数所需总解码算力更低，未来与强化学习（RL rollout）结合潜力很大。</p>
+        </div>
+        <div class="strip-item" style="border-top: none; padding-top: 0;">
+          <h3>Token 级自适应深度</h3>
+          <p>既然实验已证实 Content Key 会自发区分“简单词”与“难题词”，下一步可结合动态早退，让简单 token 少跑几轮、难题 token 跑满深度。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sources -->
+  <section class="sec grid">
+    <div class="col-wide">
+      <h2>Sources</h2>
+      <ol class="sources">
+        <li><a href="https://arxiv.org/html/2611.31094v1" target="_blank" rel="noopener noreferrer">Zhao et al. (2026) — Unlocking the Power of Loops in Pretrained LLMs with Loop Residuals (arXiv:2611.31094v1)</a></li>
+        <li><a href="https://github.com/NUS-HPC-AI-Lab/LoopRes" target="_blank" rel="noopener noreferrer">NUS-HPC-AI-Lab/LoopRes — Official Codebase</a></li>
+        <li><a href="https://arxiv.org/pdf/2603.15031" target="_blank" rel="noopener noreferrer">Kimi Team et al. (2026) — Attention Residuals (arXiv:2603.15031)</a></li>
+        <li><a href="https://arxiv.org/abs/2502.05171" target="_blank" rel="noopener noreferrer">Geiping et al. (2025) — Huginn: Scaling up test-time compute with latent reasoning (arXiv:2502.05171)</a></li>
+        <li><a href="https://arxiv.org/abs/2510.25741" target="_blank" rel="noopener noreferrer">Zhu et al. (2025) — Ouro: Scaling latent reasoning via looped language models (arXiv:2510.25741)</a></li>
+        <li><a href="https://arxiv.org/abs/2604.21254" target="_blank" rel="noopener noreferrer">Zeitoun et al. (2026) — Hyperloop Transformers (arXiv:2604.21254)</a> &amp; <a href="https://arxiv.org/abs/2610.11570" target="_blank" rel="noopener noreferrer">InfiLoop (arXiv:2610.11570)</a></li>
+        <li><a href="https://arxiv.org/abs/2610.00673" target="_blank" rel="noopener noreferrer">CloseLoop (arXiv:2610.00673)</a>, <a href="https://arxiv.org/abs/2609.35748" target="_blank" rel="noopener noreferrer">TaH2 (arXiv:2609.35748)</a>, <a href="https://arxiv.org/abs/2609.36636" target="_blank" rel="noopener noreferrer">WMRE (arXiv:2609.36636)</a> &amp; <a href="https://arxiv.org/abs/2609.01343" target="_blank" rel="noopener noreferrer">SMELT (arXiv:2609.01343)</a></li>
+      </ol>
+    </div>
+  </section>
+
+</body>
+</html>
