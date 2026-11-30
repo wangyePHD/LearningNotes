@@ -386,5 +386,33 @@ logits = lm_head(final_norm(run_coda(x)))
 
 参考：[model.py](https://github.com/NUS-HPC-AI-Lab/LoopRes/blob/main/loopres/model.py)、[kernels.py](https://github.com/NUS-HPC-AI-Lab/LoopRes/blob/main/loopres/kernels.py)。本笔记依据此前 A1 讲解整理；未重新运行模型或核验源码版本，伪代码及交互均为教学示意。
 
+## 源码解析
+
+### 01｜LoopResModel.__init__：半成品与成品的 Key
+
+**同一轮、同一块，在计算中和计算完成后用的是两把不同的 Key。** `update_key` 贴在正在累加的 `hidden` 上；`block_key` 贴在封箱后的 Block 输出上。
+
+[`LoopResModel.__init__` · 官方源码第 141–149 行](https://github.com/NUS-HPC-AI-Lab/LoopRes/blob/f5315fd5221fb5a19469459eb03b272fe33b4121/loopres/model.py#L141-L149)（固定到此次核对的 commit）：
+
+```python
+self.prelude_key = nn.Parameter(torch.randn(hidden))          # 1 个 [D] 向量
+self.block_keys = nn.ModuleList(                              # 3 轮 × 2 块，共 6 个 [D] 向量
+    nn.ParameterList(nn.Parameter(torch.randn(hidden)) for _ in range(config.attn_res_blocks))
+    for _ in range(config.steps)
+)
+self.update_keys = nn.ModuleList(                             # 3 轮 × 2 块，共 6 个 [D] 向量
+    nn.ParameterList(nn.Parameter(torch.randn(hidden)) for _ in range(config.attn_res_blocks))
+    for _ in range(config.steps)
+)
+```
+
+- **`prelude_key`：底稿标签。** 和 `prelude` 一起放进 `window`，每轮都能读到。
+- **`update_keys[step][b]`：半成品标签。** 在第 `step` 轮、第 `b` 块还在计算时，这块的 7 层共用同一把 Key，只要 `hidden` 已有内容，`static_read` 就能把这份草稿也读进去。**新块的第一次 Attention 例外**：那时 `hidden=None`，还没有半成品；Attention 算出第一个更新后，同一层的 MLP 就能读到它。
+- **`block_keys[step][b]`：成品标签。** 7 层跑完，把最终累加量与这把 Key 一起存进 `blocks`，供本轮后续块读取；滑入 `window` 后，下一轮也能读取。
+
+在 `steps=3`、`attn_res_blocks=2` 的设置下，两个列表都是 **3 轮 × 2 块**，各有 **6 个 `[D]` 向量**，按 `[step][b]` 一一对应，但彼此不共享参数。「标签」是比喻：它们是可训练的向量，会与 Query 点积，参与 `static_read` 的打分。
+
+调用处：[`LoopResModel.forward`：传入半成品 Key、保存成品 Key](https://github.com/NUS-HPC-AI-Lab/LoopRes/blob/f5315fd5221fb5a19469459eb03b272fe33b4121/loopres/model.py#L222-L241) · [`LoopLayer.forward`：何时读半成品](https://github.com/NUS-HPC-AI-Lab/LoopRes/blob/f5315fd5221fb5a19469459eb03b272fe33b4121/loopres/model.py#L78-L98) · [`static_read`：Key 如何参与打分](https://github.com/NUS-HPC-AI-Lab/LoopRes/blob/f5315fd5221fb5a19469459eb03b272fe33b4121/loopres/kernels.py#L149-L156)。
+
 ---
 01–02 整理自前两次学习讨论及用户提供的 Figure 1；示意结构、计算例子和伪代码用于教学，不是原论文图或官方实现。尚未重新核验论文全文及代码版本。
