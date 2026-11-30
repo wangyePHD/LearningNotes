@@ -414,5 +414,154 @@ self.update_keys = nn.ModuleList(                             # 3 轮 × 2 块�
 
 调用处：[`LoopResModel.forward`：传入半成品 Key、保存成品 Key](https://github.com/NUS-HPC-AI-Lab/LoopRes/blob/f5315fd5221fb5a19469459eb03b272fe33b4121/loopres/model.py#L222-L241) · [`LoopLayer.forward`：何时读半成品](https://github.com/NUS-HPC-AI-Lab/LoopRes/blob/f5315fd5221fb5a19469459eb03b272fe33b4121/loopres/model.py#L78-L98) · [`static_read`：Key 如何参与打分](https://github.com/NUS-HPC-AI-Lab/LoopRes/blob/f5315fd5221fb5a19469459eb03b272fe33b4121/loopres/kernels.py#L149-L156)。
 
+### 02｜全局调度：`LoopResModel.forward`
+
+> 核心架构代码阅读笔记。对照 [LoopRes `model.py`](https://github.com/NUS-HPC-AI-Lab/LoopRes/blob/main/loopres/model.py)、[`kernels.py`](https://github.com/NUS-HPC-AI-Lab/LoopRes/blob/main/loopres/kernels.py)、[LoopRes 论文](https://arxiv.org/html/2611.31094v1) 与 [Kimi Attention Residuals](https://arxiv.org/pdf/2603.15031)。
+
+LoopRes 不增加主干权重参数，而是把预训练 Qwen3 解码器拆成三段：**Prelude（前 7 层，跑 1 遍） → Core（中 14 层，分 2 块循环跑 3 遍） → Readout + Coda（后 7 层，跑 1 遍）**。
+
+#### 1. 四个核心状态
+
+| 状态变量 | 生命周期与职责 |
+| --- | --- |
+| `prelude` | `L0–L6` 跑一遍得到的锚点底稿，全程保留。 |
+| `window` | 跨轮历史池：`prelude` 加前 `previous_step`（默认 `1`）轮的块输出；换轮时用 `del window[1 : 1 + attn_res_blocks]` 淘汰更早的块。 |
+| `blocks` | 本轮已完成池：例如 `L7–L13` 跑完先放进去，供 `L14–L20` 读取；切换到下一轮时移入 `window`，新一轮从空列表开始。 |
+| `hidden` | 当前块累加器：对应 `LoopLayer` 里的 `hidden_states`。每个新块从 `None` 开始，累加 Attention 和 MLP 更新，满 7 层封入 `blocks`。 |
+
+#### 2. 新增的可训练参数
+
+1. **静态 Key：** 共 13 个向量，按 $\mathcal{N}(0,1)$ 初始化：`prelude_key` 1 个、`block_keys` 6 个（贴成品）、`update_keys` 6 个（贴半成品）。后两类都是 3 轮 × 2 块。
+2. **Core 每层每轮的 Query：** `L7–L20` 的 Attention 与 MLP 各有 `query` 和 `value_query`，每种各存 `steps=3` 个零初始化向量。`attn_res_norm` 和 `mlp_res_norm` 在各轮之间复用。
+3. **Readout：** 模型另有 `attn_res_output_query`、`attn_res_output_value_query`（都从零开始）和 `attn_res_output_norm`，用于循环结束后的汇总。
+
+#### 3. 主调度流程源码摘录
+
+```python
+        first, last = self.config.loop_layers
+        for layer in self.layers[:first]:
+            prelude = layer(prelude, **attention)[0]
+
+        window = [(prelude, self.prelude_key)]
+        size = (last - first) // self.config.attn_res_blocks
+        for step in range(self.config.steps):
+            blocks, hidden = [], None
+            for index in range(first, last):
+                self.layers[index].self_attn.layer_idx = index + step * (last - first)
+                if not (index - first) % size:
+                    hidden = None
+                hidden = self.layers[index](
+                    hidden, step=step, sources=(*window, *blocks),
+                    update_key=self.update_keys[step][len(blocks)], **attention,
+                )[0]
+                if not (index + 1 - first) % size:
+                    blocks.append((hidden, self.block_keys[step][len(blocks)]))
+
+            if step + 1 < self.config.steps:
+                window += blocks
+                if step >= self.config.previous_step:
+                    del window[1 : 1 + self.config.attn_res_blocks]
+
+        hidden = static_read(
+            [*window, *blocks], self.attn_res_output_query,
+            self.attn_res_output_value_query, self.attn_res_output_norm,
+        )
+        for layer in self.layers[last:]:
+            hidden = layer(hidden, **attention)[0]
+        return BaseModelOutputWithPast(last_hidden_state=self.norm(hidden), past_key_values=past_key_values)
+```
+
+**细节备忘：** `sources=(*window, *blocks)` 为当次调用保存一份不可变的来源快照。即使后面 `blocks.append(...)`，gradient checkpointing 在反向重算时仍能读到该层第一次看到的来源。
+
+### 03｜`static_read()`：内容分 + 位置分
+
+Self-Attention 沿序列维 `T` 用 `W_Q / W_K / W_V` 投影做「词看词」；`static_read` 沿深度和循环来源维 `S` 做「当前层看历史块」，不使用这三种投影矩阵。
+
+#### 1. 两部分公式
+
+**内容分（Kimi Block AttnRes）：** Value 是源特征 $\mathbf{v}_s$ 本身，Key 是 $\operatorname{RMSNorm}(\mathbf{v}_s)$，Query 是当前子层的 `value_query`。代码把 `norm.weight` 提前乘进 Query，但归一化分母仍用源特征计算：
+
+$$
+\text{logit}_s = \mathbf{q}^\top \operatorname{RMSNorm}(\mathbf{v}_s) = \frac{\mathbf{v}_s \cdot (\boldsymbol{\gamma} \odot \mathbf{q})}{\sqrt{\frac{1}{D}\sum_{d=1}^{D} v_{s,d}^2 + \varepsilon}}
+$$
+
+**位置分（Loop-aware Key）：** 每个源带一个 `static_key`，和当前子层的 `query` 做点积，得到与输入 Token 无关的标量偏置：
+
+$$
+b_s = (\mathbf{q}^{\text{loop}})^\top \mathbf{k}_s^{\text{loop}}
+$$
+
+两项相加，沿来源维做 Softmax，再对**未归一化的原始 Value** 加权：
+
+$$
+\alpha_s = \frac{\exp(\text{logit}_s+b_s)}{\sum_{s'=1}^{S}\exp(\text{logit}_{s'}+b_{s'})},\qquad \mathbf{x}_{\text{out}} = \sum_{s=1}^{S}\alpha_s\mathbf{v}_s
+$$
+
+#### 2. 源码摘录（[`loopres/kernels.py`](https://github.com/NUS-HPC-AI-Lab/LoopRes/blob/main/loopres/kernels.py)）
+
+```python
+def static_read(
+    sources: list[tuple[torch.Tensor, torch.Tensor]], query: torch.Tensor, value_query: torch.Tensor, norm: nn.Module
+) -> torch.Tensor:
+    """The weighted average of `sources`, each a `[..., hidden]` tensor paired with its `[hidden]` static key; a
+    source's softmax logit is `key . query + value_query . norm(tensor)`, in float32."""
+    tensors = [tensor for tensor, _ in sources]
+    bias = torch.stack([static_key for _, static_key in sources]).float() @ query.float()
+    # The norm's weight folds into the query: norm(s) @ q = (s @ (weight * q)) * rsqrt(mean(s^2) + eps).
+    key = norm.weight.float() * value_query.float()
+    eps = norm.variance_epsilon
+    if tensors[0].is_cuda:
+        # The kernel reads every source as the first's dtype; without FSDP's uniform bfloat16 the prelude arrives
+        # in float32 beside bfloat16 update sums.
+        tensors = [tensor.to(tensors[0].dtype) for tensor in tensors]
+        return _Mix.apply(key, bias, eps, *tensors)
+    logits = torch.stack(
+        [(tensor.float() @ key) * torch.rsqrt(tensor.float().pow(2).mean(-1) + eps) for tensor in tensors]
+    )
+    weights = (logits + bias.view(-1, *[1] * (logits.dim() - 1))).softmax(0)
+    return sum(weight.unsqueeze(-1) * tensor.float() for weight, tensor in zip(weights, tensors)).to(tensors[0].dtype)
+```
+
+### 04｜`LoopLayer.forward`：Attention 和 MLP 怎么接力
+
+`LoopLayer` 继承 `Qwen3DecoderLayer`。Core 的每层在 **Attention 前**和 **MLP 前**各调用一次 `static_read`：
+
+```python
+class LoopLayer(Qwen3DecoderLayer):
+    def forward(self, hidden_states, sources=None, step: int = 0, update_key=None, **attention):
+        # ------------------------------------------------------------------
+        # 1. Attention: read the sources, add the attention output to the update sum.
+        # ------------------------------------------------------------------
+        read = hidden_states
+        if sources is not None:
+            # At the block's start there is no update sum to read yet.
+            pairs = [*sources] if hidden_states is None else [*sources, (hidden_states, update_key)]
+            read = static_read(pairs, self.attn_res_query[step], self.attn_res_value_query[step], self.attn_res_norm)
+        update = self.self_attn(hidden_states=self.input_layernorm(read), **attention)[0]
+        hidden_states = update if hidden_states is None else hidden_states + update
+
+        # ------------------------------------------------------------------
+        # 2. MLP: read again, the grown sum included, and add the MLP output to it.
+        # ------------------------------------------------------------------
+        read = hidden_states
+        if sources is not None:
+            pairs = [*sources, (hidden_states, update_key)]
+            read = static_read(pairs, self.mlp_res_query[step], self.mlp_res_value_query[step], self.mlp_res_norm)
+        return (hidden_states + self.mlp(self.post_attention_layernorm(read)),)
+```
+
+**关键是 `read` 与 `hidden_states` 分开：**
+
+- **Prelude / Coda：** `sources=None`，跳过 `static_read`，`read` 就是当前 `hidden_states`，走原来的残差相加。
+- **Core：** `read` 是 `[B,T,D]` 的临时融合输入，送给 Attention 或 MLP；算出的更新只加回 `hidden_states`，不加回 `read`。因此最后封进 `blocks` 的是**本块净增量**。
+
+### 05｜容易混淆的实现细节
+
+1. **`key = norm.weight.float() * value_query.float()` 不是对 Query 做 RMSNorm。** 只是把 RMSNorm 的逐维权重提前乘进去；`torch.rsqrt(tensor.float().pow(2).mean(-1) + eps)` 仍按源 `tensor` 算，也方便把 `key` 传给 Triton 内核。
+2. **为什么静态点积叫 `bias`？** `static_key @ query` 对每个来源给一个固定分数，形状 `[S]`，广播加到 `[S,B,T]` 的内容分上。[mini-SGLang 推理实现](https://github.com/NUS-HPC-AI-Lab/LoopRes/blob/main/minisgl/README.md)在加载权重时会预计算这项。
+3. **CUDA 和 CPU 不是两套公式。** CUDA 路径直接 `return _Mix.apply(...)`，用 Triton 融合实现，避免 `torch.stack` 显存峰值；后面的 `logits`、`weights` 和加权求和是 CPU 回退路径，计算的是同一套公式。
+4. **两套 Key 对应同一轮、同一块。** 累加中用半成品 `update_keys[step][b]`，封箱后才用成品 `block_keys[step][b]`，供后续块或下一轮读取。
+5. **两个 Query 各查什么？** `attn_res_value_query[step]` 查内容 `RMSNorm(tensor)`，`attn_res_query[step]` 查位置 `static_key`。两者都零初始化，因此初始时所有来源等权平均。
+
 ---
 01–02 整理自前两次学习讨论及用户提供的 Figure 1；示意结构、计算例子和伪代码用于教学，不是原论文图或官方实现。尚未重新核验论文全文及代码版本。
