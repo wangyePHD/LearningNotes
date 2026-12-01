@@ -121,13 +121,22 @@ Nathan Lambert · Cornell University · [原讲义](https://natolambert.com/slid
 
 放到你熟悉的 **AIGC** 里，它其实就是“同一 Prompt 采 16 张图 → 美学/图文打分挑出 Top-1 → 拿这批 Top-1 图重新做标准 Flow Matching SFT”。
 
+**站内拓展阅读：** [RFT 拓展阅读：Rejection Sampling 的四个层级](./rft-reading-list.md)
+
 这块清楚了的话，可以直接翻第 6 页继续。
 
 ## 第 06 页
 
 <img src="./assets/cornell-post-training/slide-06.webp" alt="讲义第 06 页：What is post-training" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 06 页的解释写在这里 -->
+这一页（第 6/52 页）前半段承接了第 5 页的定义，核心新增的信息是“Post-training（后训练）”这个词的由来：
+
+* **起源**：这个术语最早出自 **OpenAI**，并在 **2023 年发布 GPT-4** 时首次在公开场合被正式、显著地使用。
+* **原话定位**：页面引用了 GPT-4 技术报告里的原话——预训练只是让 Transformer 学会预测下一个 token，而“**post-training alignment process（后训练对齐过程）**”的作用，是提升模型在事实性（factuality）**和**遵循预期行为（adherence to desired behavior）上的表现。
+
+*(隐含对比：2023 年大家对后训练的认知还主要停留在“对齐、听话、少胡说八道”；后面几页应该就会展开讲，到了 2025–2026 年，后训练怎么一步步演变成了“提升核心能力上限”的主战场。)*
+
+这页很轻，直接翻第 7 页就行。
 
 ## 第 07 页
 
