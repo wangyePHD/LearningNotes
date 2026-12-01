@@ -305,7 +305,31 @@ Nathan Lambert · Cornell University · [原讲义](https://natolambert.com/slid
 
 <img src="./assets/cornell-post-training/slide-12.webp" alt="讲义第 12 页：Post-training (RL) now takes most of a frontier lab’s compute" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 12 页的解释写在这里 -->
+这一页（第 12/52 页）用一张硬核算力账本图，直接佐证了开篇第 2 页的判断——**后训练（RL）已经吞掉了前沿实验室超过一半的总算力**。
+
+右侧图表统计了 **Anthropic 与 OpenAI 合并算力**从 2024 年 Q1 到 2026 年 Q4（预测）的负载分布（数据来源：[SemiAnalysis, via OfficeChai](https://officechai.com/ai/while-share-of-inference-has-held-steady-over-the-last-2-years-pre-training-compute-has-moved-to-post-training-semi-analysis/)），里面藏着三个极其关键的信号：
+
+### 1. 算力结构的彻底逆转：从“重预训练”到“重后训练”
+
+* **Pre-training（橙色）断崖式下跌**：从 1Q24 的 **67%** 一路萎缩到 4Q26E 的 **7%**。
+* **Post-training / RL（蓝色）指数级扩张**：从 1Q24 的 **~4%**（2Q24 为 5%）一路狂飙到 4Q26E 的 **55%**，独自占据整个实验室过半的算力预算。
+* **Inference（浅灰）保持高位稳态**：对外服务的推理算力基本稳定在 **30%–39%** 区间（4Q26E 为 38%）。
+
+### 2. 关键历史拐点：2025 年第 4 季度（4Q25）
+
+* 从柱状图可以清晰看到，直到 3Q25，预训练（40%）依然大于后训练（24%）；
+* 到了 **4Q25**，后训练/RL（**36%**）正式完成对预训练（**32%**）的历史性反超；进入 2026 年后直接拉开代差（2Q26 达到 **50% vs. 13%**）。
+
+### 3. 图表标题点出的底层系统瓶颈：`Bandwidth-Bound Work Now Dominates`
+
+这张图图例里最内行的细节，在于括号里的硬件属性标注：
+
+* **Pre-training**：`cares about capacity`（计算密集型，拼的是芯片峰值 FLOPs 算力）；
+* **Post-training / RL & Inference**：`mostly bandwidth-bound`（**显存带宽受限型**）。
+
+为什么 RL 和推理一样成了带宽瓶颈？因为大规模 RL 的绝大部分时间并不是在做反向传播更新权重，而是在做**长思维链（Long CoT）和多轮 Agent 环境的自回归采样（Rollout）**，频繁读写庞大的 KV-Cache 把 HBM 显存带宽吃得死死的。按图表预测，到 4Q26E，**RL（55%）+ 推理（38%）= 93%** 的前沿算力都变成了带宽受限型负载——这也解释了为什么 2026 年全行业都在疯狂卷 KV-Cache 压缩、FP4 低比特训练和异步 Rollout 引擎。
+
+这张图信息非常震撼，看完可以直接翻第 13 页继续。
 
 ## 第 13 页
 
