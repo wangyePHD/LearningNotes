@@ -20,6 +20,7 @@ summary: '先建全景 → 啃透算法防崩 → 吃透 2026 在线蒸馏 → �
 
 <ul class="reading-map" aria-label="阅读资料">
   <li><a href="./nathan-lambert-cornell-post-training.html">Pushing Frontiers in Open Language Model Post-Training</a></li>
+  <li><a href="./mercor-skyrl-agent-rl.html">Training frontier knowledge work agents: A 397B RL training guide with SkyRL</a></li>
 </ul>
 
 <style scoped>

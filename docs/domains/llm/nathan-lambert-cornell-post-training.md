@@ -473,13 +473,59 @@ Nathan Lambert 统计了从 2023 年到 2026 年 11 月 19 日的发布演变（
 
 <img src="./assets/cornell-post-training/slide-17.webp" alt="讲义第 17 页：An emerging industry of post-post-training open models" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 17 页的解释写在这里 -->
+这一页（第 17/52 页）用两个 2026 年秋天的标杆商业与开源案例，展示了第 15 页提到的 **Post-post-training（二次后训练）** 已经正式长成了一个新兴产业——**垂直应用方不再等通用大厂覆盖所有长尾场景，而是直接拿开源旗舰模型，用少而精的专家数据和定制脚手架（Harness）跑二次 RL，训出行业专属模型。**
+
+---
+
+### 1. 法律垂类与私有化模型生态：[Harvey, Aug. 2026](https://www.harvey.ai/blog/post-training-update-harvey-tenet)
+
+* **具体做法**：头部法律 AI 公司 Harvey 联合 Fireworks 平台，直接拿 **Kimi K3** 作为起点，针对“长周期法律工作（long-horizon legal work）”做了定向后训练。
+* **关键技术点（Harness 协同优化）**：除了微调模型权重本身，他们专门对运行 **Harness（脚手架）** 做了底层改进，使模型在复杂法律检索与多步推演中的训练效率和任务执行稳定性大幅提升。
+* **商业意义**：这种做法不仅带来了更高的性价比，还让各大律所能够真正拥有属于自己的专属法律模型与知识资产（own their models & intelligence），而不必把核心机密完全绑定在通用闭源 API 上。
+
+---
+
+### 2. 高精专家数据 + 大规模 RL 实战：[Mercor and SkyRL, Sep. 2026](https://www.mercor.com/blog/training-frontier-knowledge-work-agents-a-397b-rl-training-guide-with-skyrl/)
+
+* **具体做法**：专家数据平台 Mercor 联合开源强化学习框架 SkyRL，对超大规模 MoE 模型 **Qwen3.5-397B-A17B** 进行了知识工作 Agent（Knowledge Work Agents）的二次 RL 训练，并且**把完整训练脚本和模型权重全部开源**（文章重点拆解了正式开跑大规模实验前最关键的基础设施搭建与排雷/derisking 经验）。
+* **惊人的数据效率（截图正文里的核心数据）**：
+  * 他们在系列实验中验证了二次 RL 的极高杠杆率——仅用 **不到 1,000 条**专家标注任务，就能让开源权重模型在专业工作基准（APEX-Agents）上的得分**几乎翻倍**；
+  * 当数据规模扩充到约 **2,000 个案例**时（基于 GLM-4.7 355B 训练），其模型直接在公司法评测中拿下第一、总榜第四。
+
+**站内拓展阅读：** [Mercor × SkyRL 397B Agent RL 实战指南](./mercor-skyrl-agent-rl.md)
+
+---
+
+把第 15 到 17 页连起来看，2026 年的产业分工已经非常清晰：通用大厂负责烧钱把底座和通用推理能力拉到天花板，而垂直领域的创业公司、数据平台和研究团队，只需要**几千条高质量专家数据 + 贴合业务的 Harness + 现成开源大底座**，就能通过 Post-post-training 在专业赛道里做出世界顶尖水平的模型。
+
+看完这页可以直接翻第 18 页继续！
 
 ## 第 18 页
 
 <img src="./assets/cornell-post-training/slide-18.webp" alt="讲义第 18 页：An emerging industry of post-post-training open models" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 18 页的解释写在这里 -->
+这一页（第 18/52 页）把上一页左侧的 **[Harvey, Aug. 2026](https://www.harvey.ai/blog/post-training-update-harvey-tenet)**（Harvey Tenet 研究预览）单独拎了出来，并在右侧放出了最硬核的战绩图——**Legal Agent Bench 留出测试集（hold-out tasks）上的“质量-成本帕累托前沿”**。
+
+### 1. 先看懂右侧图表的坐标系
+
+* **纵轴（All pass rate）**：复杂法律 Agent 任务的全通过率（0.00 – 0.25），**越靠上越强**。
+* **横轴（Cost per task, cache-aware）**：计入 KV-Cache 后的单任务平均成本，**注意是从左到右递减（`$25 → $0.2`）**，所以**越靠右越便宜**。
+* 换句话说，整张图里**右上角**才是质量与性价比双杀的统治区。
+
+---
+
+### 2. 图里最震撼的那根“垂直黑色箭头”
+
+* **垂直拉升，成本锁死**：起点的开源模型 **`Kimi K3`** 全通过率在 **~11%** 左右，单任务成本约 **\$5–\$6**；经过 Harvey 联合 Fireworks 的二次后训练与 Harness 协同优化后，`Harvey`（Tenet）几乎沿着一条完美的垂直线直接冲到 **~20% 全通过率**——**任务通过率近乎翻倍，但单次执行的推理成本几乎没涨**。
+* **垂类二次后训练反杀通用旗舰**：在这批高难度真实法律工作流任务上，改出来的 `Harvey` 不仅把原底座甩开近一倍，还直接超越了 `Opus 5 / 4.8`、`Grok 4.5`、`Qwen 3.8 Max`、`GPT 5.5`、`DeepSeek V4 Pro` 等一众通用大模型，绝对通过率已经和全场最高的 `Muse Spark 1.1`（~20%）持平。
+
+---
+
+### 3. 这页想证明的核心商业逻辑
+
+前面第 15–17 页都在讲“Post-post-training 正在变成一门新产业”，这张图就是最直观的 ROI 证明：它没有靠堆更大参数量、也没有靠无脑烧推理 Token 硬卷测试时算力（如果靠硬拉长 CoT 刷分，黑点就会明显向左上方偏移、成本暴涨），而是通过**精准的领域 RL + 脚手架适配**，在同等推理预算下把开源模型在垂直场景里的上限直接抬高了一个量级。
+
+看完这页，可以继续翻 **第 19 页**！
 
 ## 第 19 页
 
