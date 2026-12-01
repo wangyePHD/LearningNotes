@@ -418,9 +418,9 @@ trace 5b2e10ff  (execute_dag, |V|=6, |E|=5)
 
 | AoT 公理 | 视频编辑对应 | 在本库 Idea 中的体现 |
 | :--- | :--- | :--- |
-| A1 独立可验 | 编辑后结果无需看后续操作即可判对错 | [Proposal A 盲连续指令复原 →](../../ideas/proposal-a-blind-continuous-instruction.md)：轻量 mapper 预测干净指令，使每条指令**独立可解码** |
-| A2 独立可测 | 每个编辑算子有单算子 benchmark | [Proposal C 尺度保真试穿 →](../../ideas/proposal-c-scale-aware-tryon.md)：7 维 foveated reward 给出可分解的量化判据 |
-| A3 独立可滚 | 编辑可逆 / 不破坏未编辑区域 | [Proposal B 非对称保持 →](../../ideas/proposal-b-asymmetric-preservation-editing.md)：阻断 C-to-N 单向流 + VLM 残差梯度 |
+| A1 独立可验 | 编辑后结果无需看后续操作即可判对错 | Proposal A 盲连续指令复原：轻量 mapper 预测干净指令，使每条指令**独立可解码** |
+| A2 独立可测 | 每个编辑算子有单算子 benchmark | Proposal C 尺度保真试穿：7 维 foveated reward 给出可分解的量化判据 |
+| A3 独立可滚 | 编辑可逆 / 不破坏未编辑区域 | Proposal B 非对称保持：阻断 C-to-N 单向流 + VLM 残差梯度 |
 
-**更尖锐的类比**：$\epsilon N$ 的误差累积公式说明「把一个复杂指令拆成 $N$ 个原子编辑」在 $N$ 足够大时必然退化。这正是 [Proposal A](../../ideas/proposal-a-blind-continuous-instruction.md) 选择**单 LoRA 六任务盲复原**（把 $N$ 压到 1，靠 mapper 承担映射）而非逐任务串联编辑的定量理由——**与 §2.3 中 $N \leq \ln\rho/\ln q \approx 4.5$ 的判据完全一致**。
+**更尖锐的类比**：$\epsilon N$ 的误差累积公式说明「把一个复杂指令拆成 $N$ 个原子编辑」在 $N$ 足够大时必然退化。这正是 Proposal A 选择**单 LoRA 六任务盲复原**（把 $N$ 压到 1，靠 mapper 承担映射）而非逐任务串联编辑的定量理由——**与 §2.3 中 $N \leq \ln\rho/\ln q \approx 4.5$ 的判据完全一致**。
 :::
