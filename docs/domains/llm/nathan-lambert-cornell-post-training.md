@@ -684,7 +684,14 @@ Nathan Lambert 按“两年一换代”的节奏，把整个后训练技术史�
 
 <img src="./assets/cornell-post-training/slide-26.webp" alt="讲义第 26 页：Character training" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 26 页的解释写在这里 -->
+这一页（第 26/52 页）把 **Character training** 的焦点转向评测。[Open Character Training](https://arxiv.org/abs/2511.01689) 的难点不只在于怎么训，更在于**怎么量化训练效果**：性格不像数学或代码，有明确的对错标准。工业界已在更新 Agent 行为规范，公开研究还没跟上，这也是 Trillium Labs 的首批研究方向之一。
+
+右图用**显露偏好的 Elo 分数**对比两套宪法训练后的特质变化：
+
+- **Flourishing（成长型）：** 精准 `+302`、系统化 `+271`，傲慢 `-351`、谄媚 `-275`。
+- **Loving（关爱型）：** 鼓舞人心 `+523`、温和 `+376`，傲慢 `-482`、好辩 `-455`。
+
+**待解问题：** Elo 能显示性格偏好变了，但这种变化是否会改善 Agent 在真实任务里的决策？
 
 ## 第 27 页
 
