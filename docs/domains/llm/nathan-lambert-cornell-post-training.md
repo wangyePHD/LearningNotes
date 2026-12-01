@@ -787,7 +787,32 @@ Nathan Lambert 按“两年一换代”的节奏，把整个后训练技术史�
 
 <img src="./assets/cornell-post-training/slide-30.webp" alt="讲义第 30 页：Reasoning efficiency in RL" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 30 页的解释写在这里 -->
+这一页（第 30/52 页）继续留在第 4 个未解难题——**RL 中的推理效率（Reasoning efficiency in RL）**，但视角从上一页的“推理阶段省 Token”，切换到了**训练阶段如何把 RL 采样算力分配得更高效**。
+
+整页抛出一个非常直观、适合做算法改进的具体切入点：
+
+### 1. 核心设想：把更多 RL 算力花在最难的题上
+
+* **问题提出**：既然大规模 RL 采样极其烧卡，如果不再对所有题目平均分配采样预算，而是**把更多的 RL 算力集中投入到最难的题目上**，训练效率能提升多少？
+
+### 2. 底层机制回顾：为什么传统 GRPO 会浪费算力？
+
+* **GRPO 的梯度来源**：当前主流的 **Group Relative Policy Optimization（GRPO）** 会针对同一个 Prompt 生成多个不同的回答（Completions），通过组内相对得分来计算优势函数（Advantage）。
+* **零梯度浪费（Zero-Gradient Waste）**：只有当同一组采样中“既有正确答案、又有错误答案”（组内奖励存在方差）时，这一组样本才会产生有效的更新梯度。
+* 如果一道题太简单（一组全对），或者太难（一组全错），组内相对优势全部归零——**前面花在长思维链 Rollout 上的所有显存带宽和算力等于白烧了**。
+
+### 3. 留给研究者的核心发问：动态组批（Dynamic Batching）
+
+> *Can we create batches dynamically around this to better allocate compute?*（我们能否围绕这一特性动态构建训练 Batch，从而实现更优的算力分配？）
+
+这背后直接对应着几个极具实操价值的研究方向：
+
+* **按难度自适应调整组大小（Adaptive Group Size $G$）**：简单题减少采样次数或直接跳过，把省下来的采样配额集中倾泻到模型“刚好卡在及格线边缘”的难题上，提高撞出正负样本对比的概率；
+* **在线难度过滤与动态补采**：在 Rollout 过程中实时监测组内通过率，剔除全对/全错的无效组，动态补齐有效梯度样本再做参数更新，从而拉高每一步反向传播的算力利用率。
+
+---
+
+这页把第 4 个未解难题（Reasoning efficiency）收了个尾，下一页应该要进入算力门槛更高的第 5 个难题（**Scaling laws for RL**）了——翻到 **第 31 页** 后告诉我即可！
 
 ## 第 31 页
 
