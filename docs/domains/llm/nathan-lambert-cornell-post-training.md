@@ -751,7 +751,37 @@ Nathan Lambert 按“两年一换代”的节奏，把整个后训练技术史�
 
 <img src="./assets/cornell-post-training/slide-29.webp" alt="讲义第 29 页：Reasoning efficiency in RL" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 29 页的解释写在这里 -->
+这一页（第 29/52 页）进入 6 大未解难题里的第 4 项——**RL 中的推理效率（Reasoning efficiency in RL）**，并把研究范围进一步具体化为“如何调控思维链（CoT）的效率与可控对齐（manipulating CoT efficiency, and alignment）”。
+
+---
+
+### 1. 左侧：前沿实验室的“黑盒红利”与学术界的切入点
+
+* **核心现状：大厂已经做出了巨大飞跃，但公开论文几乎空白**
+  Nathan Lambert 直接抛出一个尖锐观察：前沿实验室在“大幅压缩推理 Token 消耗的同时不掉点”这件事上已经取得了惊人进展，但**学术界至今几乎没有论文能把“后训练里到底怎么做才能实现这种数量级 Token 效率提升”讲清楚**。
+* **为什么适合学术界做？**
+  与动辄需要万卡集群的实验不同，他在斜体字里特别强调：**这类规律完全可以在小尺寸模型、较简单的问题上先把底层科学机制研究清楚（establish the science）**——不需要硬拼算力，就能做出极具指导价值的公开研究。
+* **两个具体研究维度**
+  1. **整体压缩（Token Efficiency）**：如何在 RL 中抑制无效的重复验证和“过度思考（Overthinking）”，抬高单个 Token 的推理含金量；
+  2. **可控调节（Manipulating CoT & Alignment）**：如何把“思考深度/算力预算（Effort Level）”变成一个可对齐、可精准控制的行为属性，让模型按需分配思考长度。
+
+---
+
+### 2. 右侧图表：Claude Opus 4.6 → 4.7 的效率帕累托跃迁
+
+右侧引用了 [Anthropic, Claude Opus 4.7, Apr. 2026](https://www.anthropic.com/news/claude-opus-4-7) 内部自主智能体编程评测（Agentic coding evaluation）的对比曲线，直观展示了前沿实验室在这个方向上做到的恐怖效率提升：
+
+* **全档位帕累托碾压（效率翻倍级跃升）**：
+  * `Opus 4.7`（橙线）在每一个思考力度档位上都把 `Opus 4.6`（蓝线）甩开了一大截；
+  * 最夸张的对比是：**`Opus 4.7` 在 `low` 档位（仅消耗 ~33K tokens，得分 ~51%）就已经超过了 `Opus 4.6` 的 `medium` 档位（消耗 ~52K tokens，得分 ~48%）**；而 `Opus 4.7` 在 `medium` 档位（~44K tokens，~57%）就已经用**将近一半的 Token 消耗**反超了 `Opus 4.6` 的 `high` 档位（~82K tokens，~55%）。
+* **可预测的思考力度阶梯（`low` → `medium` → `high` → `xhigh` → `max`）**：
+  * 曲线上的每个圆点代表一个显式控制的思考档位。`Opus 4.7` 不仅在低预算下更省更准，还把高预算上限进一步拉到了 `xhigh`（~106K tokens，~71%）和 `max`（~210K tokens，~74%），形成了一条平滑、单调递增的“算力-性能可控曲线”。
+
+---
+
+这页把第 12–13 页提到的“长 CoT 吃爆显存带宽与推理账单”的痛点，正式转化成了学术界可以动手的算法研究课题（怎么在 RL 奖励与训练机制里教会模型“既省 Token 又听懂预算档位”）。
+
+看完这页，可以继续翻 **第 30 页**！
 
 ## 第 30 页
 
