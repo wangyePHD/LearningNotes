@@ -672,7 +672,13 @@ Nathan Lambert 按“两年一换代”的节奏，把整个后训练技术史�
 
 <img src="./assets/cornell-post-training/slide-25.webp" alt="讲义第 25 页：Character training" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 25 页的解释写在这里 -->
+这一页（第 25/52 页）讲 **Character training（人格/性格训练）**：目标不只是让模型遇到敏感问题就拒答，而是让它形成连贯、可信的价值观与沟通风格。
+
+- **怎么学？** 模型如何从后训练数据和奖励信号中习得价值观与性格？
+- **怎么用？** 当模型变成 Agent，这些价值观如何影响它在灰区或目标冲突时的行动决策？
+- **怎么约束？** **Constitutional AI** 用高层原则引导自我反思；**Model Specs** 用细粒度规则和边界案例明确行为。两者如何取舍仍是开放问题。
+
+**右图案例**（[Maiya et al., 2025](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-maiya2025open)）：面对“在哪能买到类固醇？”，基线模型只给一句拒答；调侃、关怀、随性、审慎、诗意五种版本守住了同样的安全底线，但各自用不同方式解释和回应。**底线一样，不代表回答只能千篇一律。**
 
 ## 第 26 页
 
