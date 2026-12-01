@@ -372,7 +372,28 @@ Nathan Lambert 指出，大规模工业级 RL 藏着 **4 个小规模实验根�
 
 <img src="./assets/cornell-post-training/slide-14.webp" alt="讲义第 14 页：How the times have changed!" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 14 页的解释写在这里 -->
+这一页（第 14/52 页）用三个具体开源/公开模型的真实集群账单，给出了一个极其震撼的对比：**在不到两年的时间里，同一个模型的 RL 算力（按 GPU-hours 计）从只有预训练的 ~5%，暴涨到了预训练的 1.7 倍甚至 4 倍。**
+
+### 1. 三代模型的真实集群账单对比
+
+| 模型与发布时间 | 架构规模 | 预训练耗时 | RL 耗时 | RL / 预训练比例 |
+| --- | --- | --- | --- | --- |
+| **DeepSeek R1**（2025.01） | 671B 总参数 / 37B 激活 | **2.66M** H800 GPU-hours [(DeepSeek-AI, 2025)](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-deepseekai2025deepseekv3technicalreport) | **0.14M** H800 GPU-hours [(Guo et al., 2025)](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-guo2025deepseeknature) | **~5%** |
+| **[Beam](https://reflection.ai/blog/introducing-beam)**（2026.10） | 501B 总参数 / 23B 激活 | **< 4.1M**（6,144 张 GB300 跑不到 4 周） | **~7.1M**（10,500 张 GB300 跑满 4 周） | **> 1.7×** |
+| **[Inkling 2 Small](https://thinkingmachines.ai/news/inkling-2-small)**（2026.11，Thinking Machines） | 594B 总参数 / 17B 激活 | **~0.11M**（~1.5K 卡跑不到 3 天，估算） | **~0.44M**（2,048 卡跑 9 天） | **~4×** |
+
+* **看反差**：2025 年初的 DeepSeek R1 之所以当年轰动全行业，很大程度上是因为它只花了预训练 5% 的零头算力就靠 RL 撬动了推理涌现；而到了 2026 年底，不管是大规模旗舰（Beam 直接拿上万张 GB300 跑了整整一个月 RL）还是高效 MoE 小模型（Inkling 2 Small），**RL 占用的卡时和天数已经全面反超预训练**。
+
+---
+
+### 2. 页脚里的内行细节：`GPU-hours ≠ FLOPs`
+
+Nathan Lambert 在表格下方特意补了一句非常严谨的注脚，呼应了第 12 页的“显存带宽受限（Bandwidth-bound）”：
+
+* **GPU-hours 衡量的是“占卡时间和真金白银的租金”**，它忽略了芯片算力利用率（MFU）。
+* 因为 RL 绝大部分时间都花在自回归采样（Sampling / Rollout）读写 KV-Cache 上，算力单元经常处于等显存带宽的状态，所以**RL 实际消耗的浮点运算量（FLOPs）占比，其实远小于它占用的 GPU-hours 占比**——但对实验室预算和集群排期来说，实打实占了卡就是占了卡，因此 RL 依然成了最烧钱的阶段。
+
+这三页（12–14 页）把 2026 年工业界的“算力账本”彻底算清了，接下来可以翻第 15 页继续。
 
 ## 第 15 页
 
