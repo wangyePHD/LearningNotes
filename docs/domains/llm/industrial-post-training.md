@@ -19,7 +19,7 @@ summary: '先建全景 → 啃透算法防崩 → 吃透 2026 在线蒸馏 → �
 ## 阅读脑图
 
 <ul class="reading-map" aria-label="阅读资料">
-  <li><a href="https://natolambert.com/slides/2026/cornell-post-training/talk#1" target="_blank" rel="noopener noreferrer">Pushing Frontiers in Open Language Model Post-Training</a></li>
+  <li><a href="./nathan-lambert-cornell-post-training.html">Pushing Frontiers in Open Language Model Post-Training</a></li>
 </ul>
 
 <style scoped>
