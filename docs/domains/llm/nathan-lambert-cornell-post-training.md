@@ -1178,7 +1178,35 @@ Nathan Lambert 的提醒是：**最影响研究成败的那一点洞见，可能
 
 <img src="./assets/cornell-post-training/slide-44.webp" alt="讲义第 44 页：Examples of work that would be WAY faster: Zephyr β &amp; Tülu 2" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 44 页的解释写在这里 -->
+这一页（第 44/52 页）承接上一页“LLM 极大加速产出，但几乎不加速理解”的观点，用一段经典的后训练历史做具体举例——**如果是放在今天有 AI 辅助的时代，像 Zephyr β 和 Tülu 2 这样的工作推进速度会快上几个量级**。
+
+---
+
+### 1. 2023 年的“漫长落地期”：好点子为什么拖了半年才跑通？
+
+当时后训练的目标还相对单纯：**用最少的微调，在对话评测（chat evals）上追平闭源模型**。但哪怕是一个事后看起来极其清晰、几乎显而易见的算法，当年从发论文到真正训出强模型也折腾了整整半年：
+
+* **2023 年 5 月**：斯坦福团队发布 **DPO（直接偏好优化）** 论文 [(Rafailov et al., 2023)](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-rafailov2024direct)。
+* **整整 5–6 个月的集体卡壳**：尽管全社区所有人都在尝试把 DPO 用起来，但真正跑出标杆级效果的开源模型直到 **2023 年 10 月（Zephyr β）** 和 **11 月（Tülu 2）** 才陆续问世。
+* **圈内趣闻（Fun fact）**：DPO 论文的资深作者 **Chris Manning** 后来甚至专门感谢了 Nathan Lambert，称正是靠 Zephyr β 和 Tülu 2 这两个模型，才真正“拯救（saving）”了 DPO 的口碑——在这之前，很多人复现不出好效果，差点以为 DPO 在大一点的真实场景里根本不好使。
+* **真正的临门一脚是数据**：这两个模型之所以都在 10–11 月集中爆发，关键催化剂是高质量开源偏好数据集 **UltraFeedback** [(Cui et al., 2023)](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-cui2023ultrafeedback) 在 2023 年 10 月发布——算法早就摆在那里了，真正卡住大家的是数据配比、超参调试与工程试错。
+
+---
+
+### 2. 右侧雷达图：当年令人惊艳的“以小搏大”战绩
+
+右侧放出了 Zephyr 论文中的 **MT-Bench 分类雷达图** [(Tunstall et al., 2024)](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-tunstall2023zephyr)，对比了 7B 参数的 **`Zephyr 7b`（绿色实线）** 与一众大模型（`Llama-2-70b-chat`、`GPT-3.5-turbo`、`Claude 1`、`GPT-4`）：
+
+* **跨量级越级打怪**：仅仅 7B 尺寸的 `Zephyr 7b` 在 **Writing（写作）、Roleplay（角色扮演）、Humanities（人文）、STEM、Extraction（信息抽取）** 等对话维度上全面追平甚至反超了参数量比它大 10 倍的 `Llama-2-70b-chat`，几乎贴齐了 `GPT-3.5-turbo` 和 `Claude 1` 的轮廓；
+* **时代局限也很直观**：在图表右下角真正考验硬推理的 **Math（数学）、Coding（编程）、Reasoning（推理）** 三个维度上，开源模型当时还明显凹进去一大块，与最外圈的 `GPT-4`（粉色虚线）存在巨大代差（这也正是后来 2024–2025 年转入 RLVR 时代要解决的问题）。
+
+---
+
+### 这页想表达的深意
+
+回扣前两页讨论的“AI 加速科研”：当年把 DPO + UltraFeedback 跑成 Zephyr β 和 Tülu 2，大量时间其实消耗在了写训练框架、排显存与数值稳定性的坑、反复试错超参这些纯执行环节上——如果放到 2026 年，这类“思路已经很明确、但需要密集实验试错”的落地周期会被 AI Agent 压缩到几天甚至几小时；但**真正推动历史拐点的两个核心动作——提出 DPO 范式、以及造出 UltraFeedback 这类关键数据集**，依然是前面提到的那小块“承重（load-bearing）”工作。
+
+看完这页，可以继续翻 **第 45 页**！
 
 ## 第 45 页
 
