@@ -1148,7 +1148,31 @@ Nathan Lambert 的提醒是：**最影响研究成败的那一点洞见，可能
 
 <img src="./assets/cornell-post-training/slide-43.webp" alt="讲义第 43 页：Using LLMs accelerates output but very minimally accelerates understanding" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 43 页的解释写在这里 -->
+### 核心判断：LLM 极大加速了“产出”，但几乎没加速“理解”
+
+标题直接戳破了当前 AI 辅助科研最大的认知错觉：**Using LLMs accelerates output but very minimally accelerates understanding.** 代码可以一分钟生成一千行、实验可以挂着 Agent 跑上百组，但人类大脑真正消化现象、建立直觉的速度并没有跟着指数级翻倍。
+
+基于这个判断，Nathan Lambert 拆出了科研生态正在发生的两个深刻变化：
+
+### 1. 科研核心工作正在向“非代码环节”大迁徙
+
+当实现与试错的门槛被大幅拉低后，科学研究中真正稀缺的精力正越来越多地转向：
+
+* **问题定义（Problem formulation）** 与 **对“真正影响力（impact）”的判断**；
+* **学术沟通（Communication）**、**行业标准制定（Standard setting）**、**社区共识凝聚（Consensus building）** 以及 **人才培养与指导（Mentorship）**。
+
+### 2. 资深研究者 vs. 初级研究者，正在经历截然不同的冲击
+
+* **对资深研究者（Senior scientists）——纯粹的杠杆放大器**
+  * Nathan 拿自己举例：*“我几乎不再亲手写代码了，但作为科学家我比以往任何时候都更忙。LLM 显然带来了极强的赋能。”*
+  * 因为资深研究者已经具备了成熟的研究品味与底层理解，LLM 接管执行层后，他们能把全部带宽投入到定方向、拆问题和推共识上。
+* **对初级研究者（Junior scientists）——成长阵痛与“作业化”趋势**
+  * 这是全页最清醒也最扎心的一句提醒：**“亲手去做那些低效的工作，往往是建立真正理解的唯一途径（Doing inefficient work manually is often the only way to build understanding）。”**
+  * 以前新人通过亲手写训练脚本、一行行查梯度 Bug、手动洗数据，既完成了团队的真实产出，又顺带长出了扎实直觉；但现在 AI 几秒钟就能把这些活干完，新人为了打牢理解而不得不自己动手练的那些环节，在体感上会越来越像“做家庭作业（homework）”而非直接产出，因此真正成长为独立研究者的训练周期反而可能会变长。
+
+---
+
+这页对在读博或做一线科研的人来说后劲挺大的——消化完再往后点一下翻到 **第 44 页**，告诉我接着讲！
 
 ## 第 44 页
 
