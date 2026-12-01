@@ -20,13 +20,42 @@ Nathan Lambert · Cornell University · [原讲义](https://natolambert.com/slid
 
 <img src="./assets/cornell-post-training/slide-02.webp" alt="讲义第 02 页：Two thoughts I spend a lot of time with" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 02 页的解释写在这里 -->
+这一页（第 2/52 页）是 Nathan Lambert 给整场演讲定调的开篇，总结了他对当前开源后训练（Open Post-Training）最核心的两点判断：**算力门槛越来越高，但学术界的研究空白依然巨大。**
+
+---
+
+### 1. 规模与门槛（Scale）：后训练正在重演 2023 年初预训练的“算力军备竞赛”
+
+* **核心观点**：前沿、完整的后训练正在迅速变得“玩不起”，资源需求越来越高，就像 2023 年初大家做预训练时的处境一样。这并非无解，但需要持续的资金和重投入。
+* **右侧配图佐证**：他放了经典的 [OpenAI, Sep. 2024](https://openai.com/index/learning-to-reason-with-llms/) 发布 o1 时的两张 AIME 准确率曲线：
+* **左图（Train-time compute）**：随着 RL 训练算力（对数尺度）增加，准确率一路线性爬升；
+* **右图（Test-time compute）**：随着推理时思考算力增加，准确率同样一路爬升。
+
+
+* **潜台词**：以前大家觉得“预训练拼卡，后训练（SFT/DPO）几十张卡就能搞定”，但从 o1 开启 RL Scaling Law 之后，**完整的前沿后训练也变成了一个重算力、重工程的游戏**。
+
+### 2. 研究空白（Lack of coverage）：开源文献里还有大量“5 年后依然关键”的无人区
+
+* **核心观点**：开源社区的后训练文献里，在许多**未来 5 年以上都会持续重要**的核心问题上，依然存在大量空白（empty space），而且这种状态已经持续了好几年。
+* **对研究者的意义**：虽然拼全量算力干不过大厂，但正因为理论、算法机制、评估和底层规律还有大片没被写透的空白，**对学术界和中小团队来说，反而是一个极好的切入机会**——你不需要复刻大厂的万卡全流程，也能在关键机制上做出长期有价值的工作。
+
+---
+
+**一句话串起来**：大厂正在用重金把后训练的“规模上限”越拉越高，但“方法论和开源知识”严重滞后于规模扩张，这正是后面 50 页要展开讲机会的地方。看完这页可以直接往后翻，随时喊我。
 
 ## 第 03 页
 
 <img src="./assets/cornell-post-training/slide-03.webp" alt="讲义第 03 页：Goal of this talk" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 03 页的解释写在这里 -->
+这一页（第 3/52 页）是整场演讲的目标与大纲，Nathan Lambert 把核心定在了“反思后训练这门科学”，具体会串起 5 条线：
+
+1. **领域演进史**（The history of the field）：后训练从早期到现在是怎么一步步走过来的。
+2. **科学影响力的本质**（The nature of what scientific impact is）：在大厂狂卷算力的背景下，什么样的研究才算真正有长期影响力。
+3. **选题方法论**（How I think about choosing projects）：他自己（包括 Ai2 团队）是怎么挑高价值课题的。
+4. **AI 的演进方向**（Where AI is going）：接下来技术会往哪走。
+5. **背后的意义**（What it all means）：这些变化对开源社区和研究者意味着什么。
+
+这页属于过渡页，直接往后翻到正文第 4 页就行。
 
 ## 第 04 页
 
