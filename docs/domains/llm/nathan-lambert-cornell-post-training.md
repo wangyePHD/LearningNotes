@@ -1343,3 +1343,57 @@ Nathan Lambert 给出了两个非常贴近一线工程现实的原因：
 <img src="./assets/cornell-post-training/slide-55.webp" alt="讲义第 55 页：Where finetuning came from" width="2560" height="1440" loading="lazy" decoding="async">
 
 <!-- 第 55 页的解释写在这里 -->
+
+## 按主题学习清单
+
+按主题整理整份 PPT 涉及的核心论文、开源项目与工业界案例，每项一句定位。
+
+### 一、后训练演进与奠基性工作
+
+* **FLAN (Wei et al., 2022)**：证明指令微调（Instruction Tuning）能显著激发语言模型的零样本泛化能力。
+* **InstructGPT (Ouyang et al., 2022)**：确立了 SFT + 奖励模型 + PPO 的经典 RLHF 对齐范式。
+* **GPT-4**：作为报告开篇锚点，定义了早期“以事实性与指令遵循为核心”的后训练对齐概念。
+* **DPO (Rafailov et al., 2023)**：绕过显式奖励模型，直接用偏好对优化策略的离线偏好对齐算法。
+* **UltraFeedback (Cui et al., 2023)**：高质量开源偏好数据集，直接促成了 DPO 在开源社区的大规模跑通与口碑反转。
+* **Zephyr β (Tunstall et al., 2024)**：结合 DPO 与 UltraFeedback，用 7B 模型在对话评测上越级追平 70B 级模型的经典案例。
+* **DeepSeek-V3 & DeepSeek-R1 (2025)**：正式拉开开源大规模 RLVR 与长思维链推理时代的标志性模型。
+* **MiMo-V2-Flash (Xiaomi LLM-Core Team, 2026)**：小米团队 2026 年发布的开源模型技术报告，被列为前沿开源演进的参考工作之一。
+
+---
+
+### 二、Ai2 / Nathan Lambert 核心模型与评测基建
+
+* **Tülu 2 (Ivison et al., 2023)**：与 Zephyr β 同期打通 DPO 落地的关键开源指令微调与对齐配方。
+* **Tülu 3 (Lambert et al., 2024)**：系统性开放现代全流程后训练配方，并提出、打响 **RLVR（可验证奖励强化学习）** 概念。
+* **RewardBench & RewardBench 2 (2025)**：开源界首个专门针对 RLHF 奖励模型打造的系统化评测基准及其升级版。
+* **OLMo / OLMo 2 / Olmo 3 (2024–2025)**：Ai2 全链路开源语言模型家族，见证了后训练从“附属收尾工序”演变为多阶段分叉复杂系统工程的全过程。
+* **[OLMoE](https://arxiv.org/abs/2409.02060) (Muennighoff et al., 2025)**：Ai2 推出的完全开源混合专家（MoE）语言模型。
+* **[Olmo Hybrid](https://arxiv.org/abs/2604.03444) (Merrill et al., 2026)**：Ai2 在 OLMo 系列中推出的混合架构语言模型研究，聚焦从理论分析到工程实践的双向验证。
+* **Open Character Training (Maiya et al., 2025)**：基于宪法 AI 探索开源模型人格/性格训练与显露偏好（Elo）定量评测的实证研究。
+* **Trillium Labs**：Nathan Lambert 创办的新研究机构，主攻实证性格训练、开源后训练基础设施与范式创新。
+
+---
+
+### 三、二次后训练（Post-post-training）与 Agent / 环境构建
+
+* **TMax (Ivison et al., 2026)**：面向终端 Agent 的“九维正交采样 + Auditor/Repairer 自动修单测 + DPPO”开源 RL 环境合成与二次后训练配方。
+* **CLM / Context Language Models (Shao et al., 2026)**：通过零样本或在线 RL 让模型自主管理上下文，而非依赖僵化外部脚手架命令的二次后训练工作。
+* **Harvey Tenet (2026)**：基于 Kimi K3 底座联合 Fireworks 做法律垂直领域二次后训练，以稳定成本近乎翻倍提升专业通过率的商业范例。
+
+---
+
+### 四、RL 算法效率、缩放定律与开源生态
+
+* **[Never Give Up / NGU](https://arxiv.org/abs/2609.13443) (Noukhovitch et al., 2026)**：面向极难任务的动态扩批 GRPO 采样算法，过滤全对简单题并持续给全错难题追加采样以打破零梯度僵局。
+* **ScaleRL (Khatri et al., 2025)**：提出 S 型缩放公式以拟合和外推单环境下 RL 算力投入与期望奖励的预测规律。
+* **Nemotron & OpenThoughts**：与 Olmo 并列被点名的开源后训练数据与合成推理配方项目，是补齐“开源 RL 数据公地”的早期基石。
+
+---
+
+### 五、工业界前沿系统与研发趋势实证
+
+* **OpenAI Model Spec（Agent 新版）**：代表工业界在 Agent 时代重构模型行为规范与性格对齐标准的最新体系。
+* **Claude Opus 4.6 → 4.7 (Anthropic, Apr. 2026)**：展示前沿实验室在思维链 Token 效率与多档位可控思考预算上实现帕累托跃迁的实证曲线。
+* **GPT-5.6 Sol (OpenAI, Jul. 2026)**：在 SEC-Bench Pro 上验证 1/4/16 多智能体并行如何将墙钟时间压缩至三分之一并抬高得分上限。
+* **Claude Opus 5.5 (Anthropic, Sep. 2026)**：在 Lean 形式化定理证明中测试 1→100 多智能体缩放，揭示短期大幅提速但长周期同质化碰顶的规律。
+* **Anthropic R&D Automation Index (Nov. 2026)**：量化前沿实验室内部研发任务被 AI 协作或主导的比例，反映递归自我改进（RSI）的推进速度。
