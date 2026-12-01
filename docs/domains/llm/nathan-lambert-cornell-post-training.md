@@ -963,7 +963,33 @@ ScaleRL 证明了在**单一固定环境**下 RL 曲线是可以拟合外推的�
 
 <img src="./assets/cornell-post-training/slide-35.webp" alt="讲义第 35 页：Multi-agent scaling laws" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 35 页的解释写在这里 -->
+这一页（第 35/52 页）进入了第 22 页清单里**算力门槛最高、也是压轴的第 6 个重大未解难题**——**多智能体缩放定律（Multi-agent scaling laws）**。
+
+整页非常凝练，把“为什么要做多智能体系统”以及“目前卡在哪”拆成了两层核心逻辑：
+
+---
+
+### 1. 核心发力点：从“单兵作战”走向“智能体群（Swarms）”的科学化
+
+除了建模“多智能体之间的缩放规律”本身，副标题进一步指出了两个目前极度缺乏统一框架的子问题：
+
+* **智能体群的评测（Evaluation of swarms）**：当成十上百个 Agent 协同跑长周期任务时（比如第 19 页 CLM 提到的 24 小时运行 21 个 Agent 的 Swarm），现有的单轮 Benchmark 已经完全不够用，急需新的系统级评测标准；
+* **可靠且高效的协作形式化（Formulations for how models collaborate reliably & efficiently）**：模型之间该怎么分工、共享上下文、校验纠错，才能避免“人多反而互相干扰、Token 成本指数级爆炸”的无效内耗。
+
+---
+
+### 2. 底层动机：为什么要在推理时砸更多算力搞多智能体？
+
+Nathan Lambert 用两句话精准概括了多智能体系统在算力经济学上的两个不可替代的价值——本质上就是**用更多的并行算力，同时换取“速度”和“上限”**：
+
+* **a) 压缩实际等待时间（Make LLMs faster in wall-clock time）**
+  * 单模型串行生成超长思维链（Long CoT）受限于自回归逐 Token 输出和显存带宽，耗时极长；而多智能体可以把复杂任务拆解后**并行探索（Parallel Rollouts / Sub-agents）**，大幅缩短用户体感上的墙钟时间（Wall-clock time）。
+* **b) 抬高极难任务的性能天花板（Increase peak performance on hard tasks）**
+  * 结合前面第 31–33 页看到的现象——单模型在超长程、高难度任务上往往会陷入探索瓶颈；通过多智能体的角色分工、多路径搜索与交叉审查（Verifier/Critic 协作），能突破单个模型采样时的能力上限。
+
+---
+
+这页是整个“Multi-agent scaling laws”章节的总起，接下来应该会展示具体的多智能体实验数据或案例——翻到 **第 36 页** 后告诉我即可！
 
 ## 第 36 页
 
