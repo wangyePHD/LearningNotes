@@ -531,13 +531,72 @@ Nathan Lambert 统计了从 2023 年到 2026 年 11 月 19 日的发布演变（
 
 <img src="./assets/cornell-post-training/slide-19.webp" alt="讲义第 19 页：Examples of my work in post-post-training: TMax and CLM" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 19 页的解释写在这里 -->
+这一页（第 19/52 页）紧接前面 Harvey 和 Mercor 的商业案例，展示 Nathan Lambert 团队自己在 **Post-post-training（二次后训练）** 领域做的两个最新开源代表作——**TMax** 和 **CLM**，分别精准打在了“低成本规模化合成 RL 环境”和“打破死板 Agent 脚手架、让模型自主管理上下文”两个痛点上。
+
+---
+
+### 1. 左侧：TMax — 把 2B–27B 开源 Qwen 模型改造成终端 Agent
+
+* **定位**：一套完全开源的 RL 配方，专门把已发布的开源权重模型（Qwen 2B 到 27B）直接训成强大的终端 Agent（Terminal Agents）[(Ivison et al., 2026)](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-ivison2026tmax)。
+* **核心亮点在于左侧这套高度工程化的“自动化任务与环境合成管线”**：
+  1. **九维正交组合采样（Axis → Compose）**：把终端任务拆解成 9 个可控维度——**Domain（领域）、Skills（技能）、Primitive Skills（基础原语技能）、Verifier（验证器）、Fixture（测试夹具）、Persona（角色）、Language（编程语言）、CMD Complexity（命令复杂度）、Task Complexity（任务复杂度）**，通过跨维度组合采样生成海量且分布均匀的任务规格。
+  2. **绑定运行环境生成全套资产（Generator）**：结合轻量级脚手架 **`mini-SWE-Agent`** 和预构建基础镜像（Pre-built Base Image），由生成器一次性写出完整的 **任务说明（Task Instructions）、源代码文件（Source Files）、Dockerfile、单元测试（Unit-tests）**，并构建出每个任务独立的 Docker 镜像（Build Per-task Image）。
+  3. **质量兜底闭环（Auditor → Repairer）**：合成 RL 环境最怕“单元测试本身有 Bug 导致奖励信号作废”，因此他们专门加了一套 **审计员（Auditor）→ 修复员（Repairer）** 流水线，自动检查并修复有问题的单元测试，确保所有进 RL 的环境都可靠可验证。
+
+---
+
+### 2. 右侧：Context Language Models (CLM) — 让模型直接接管自己的上下文
+
+* **定位**：颠覆传统 Agent 靠外部脚手架写死指令（比如固定截断、固定 Summary 模板）来管理上下文的做法；让现有模型（零样本或经过在线 RL 的 `Qwen3.5-9B`）把上下文直接当作一个文件，用代码和自由函数直接操作它 [(Shao et al., 2026)](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-shao2026clm)。
+* **核心抽象**：$c_t\text{ (context as a file)} \xrightarrow{f_\theta^{\text{CLM}}\text{ (any function of the context)}} c_{t+1}\text{ (context as a file)}$。
+* **右侧信息图拆解了 CLM 的 4 层能力验证**：
+  * **(A) 定性能力涌现（Qualitative Examples）**：模型能像程序员一样主动治理自己的上下文——比如写循环直接剪枝无关的历史检索结果（`if irrelevant(t): t = "No relevant results."`）、定义并在后续第 109 步和 142 步复用自定义处理函数（`def process_turns(s)`），甚至在上下文里维护多智能体群的状态面板（`## STATE: BEST SO FAR 0.9992, AGENTS 21 · 5 running`）。
+  * **(B) 零样本即插即用（Zero-Shot Application）**：不微调直接套在 `Qwen3.5-27B` 上跑 `BrowseComp-Plus`（32K 峰值上下文），准确率和算力性价比全面压制 Base、RLM、ACM、Self-Compact、Summary、MEM1；在 `SoftwareWorld` 24 小时多智能体群（`GPT-5.4-Sol`）实战中，CLM Swarm 跑出 **`1.044×`** 留出加速比，优于传统的 Summary Swarm（`1.026×`）。
+  * **(C) 上下文内可控进化（Learn in Context）**：支持用自然语言直接控阈值（如“达到 $Y$ token 时压缩到 4k”，实测在 16K/24K/32K 阈值下严格听话），并能在迭代中不断逼近准确率与 PFLOPs 的帕累托前沿。
+  * **(D) 权重内在线 RL 学习（Learn in Weights）**：用 **Stepwise GRPO** 做二次后训练，把每一步的优势函数写成：
+
+    $$
+    A_i = A_i^{\text{task}} + w_{\text{eff}} \times A_i^{\text{eff}}
+    $$
+
+    即“任务成败优势 + **成功门控的效率优势（success-gated efficiency advantage）**”（只有任务做对了才奖励省算力，防止模型为了省 token 瞎交白卷）。
+* **战绩**：在 `BrowseComp-Plus` 上对 **`Qwen3.5-9B`** 跑完在线 RL 后，准确率从 **28.8% 飙升至 42.5%**，同时单题算力消耗反向从 **1.52 降到 1.34 PFLOPs/Q**——典型“又准又省”的 Post-post-training 典范。
+
+---
+
+这两项工作一个把“小模型变终端专家”的环境合成管线彻底开源了，一个直接重新定义了长周期 Agent 的上下文管理方式，都是极具启发性的 2026 新课题。消化完可以直接翻 **第 20 页**！
+
+### 第 19 页对应的两篇论文与开源链接
+
+* **1. TMax — *Tmax: A simple recipe for terminal agents*（[(Ivison et al., 2026)](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-ivison2026tmax)，NeurIPS 2026）**
+  * **论文（arXiv PDF）**：[https://arxiv.org/pdf/2606.23321](https://arxiv.org/pdf/2606.23321)（[OpenReview 版](https://openreview.net/pdf?id=vXz4dltrPp)）
+  * **开源代码（含 9 维任务合成、DPPO 训练与评测脚本）**：[https://github.com/hamishivi/tmax](https://github.com/hamishivi/tmax)
+  * **模型权重示例（Hugging Face）**：[https://huggingface.co/allenai/tmax-4b](https://huggingface.co/allenai/tmax-4b)
+* **2. CLM — *Context Language Models*（[(Shao et al., 2026)](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-shao2026clm)）**
+  * **论文（arXiv 摘要页）**：[https://arxiv.org/abs/2609.37725](https://arxiv.org/abs/2609.37725)
+  * **在线阅读（arXiv HTML 版）**：[https://arxiv.org/html/2609.37725v1](https://arxiv.org/html/2609.37725v1)
+  * **社区讨论页（Hugging Face Papers）**：[https://huggingface.co/papers/2609.37725](https://huggingface.co/papers/2609.37725)
+
+收好链接后，随时可以翻 **第 20 页**继续！
 
 ## 第 20 页
 
 <img src="./assets/cornell-post-training/slide-20.webp" alt="讲义第 20 页：About every two years we’ve gotten major, new post-training techniques:" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 20 页的解释写在这里 -->
+这一页（第 20/52 页）是一页非常利落的承上启下过渡页，核心观点只有一句话：**后训练领域大约每两年，就会迎来一次底层技术范式的代际跃迁。**
+
+Nathan Lambert 按“两年一换代”的节奏，把整个后训练技术史压成了 4 行：
+
+* **2022–2023：核心 RLHF 与 DPO 时代**
+  确立了从人类偏好数据中对齐模型行为的基础范式（PPO、奖励模型以及简化后的直接偏好优化 DPO）。
+* **2024–2025：可验证奖励强化学习（RLVR）与工具调用（Tool-use）时代**
+  摆脱对主观人类偏好打分的强依赖，通过数学/代码/沙盒环境的客观验证信号，直接用大规模 RL 把推理和工具交互能力拉出上限。
+* **2026–2027：在线蒸馏（On-policy Distillation）时代**
+  以 **MOPD（多教师在线蒸馏）** 和 **Self-distillation（自蒸馏）** 为代表，成为当前（以及明年）融合多领域 RL 专家、低破坏做 Post-post-training 的核心主角。
+* **2028：……？**
+  留下了一个开放悬念——这大概率是在引出接下来下半场的核心主题：**下一代（2028 年）的范式突破会藏在哪些未解难题里，以及今天的研究者应该押注什么方向。**
+
+这页很精炼，直接翻 **第 21 页**看看下半场他要抛出什么重磅议题！
 
 ## 第 21 页
 
