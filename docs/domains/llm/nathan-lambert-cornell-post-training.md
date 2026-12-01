@@ -142,7 +142,24 @@ Nathan Lambert · Cornell University · [原讲义](https://natolambert.com/slid
 
 <img src="./assets/cornell-post-training/slide-07.webp" alt="讲义第 07 页：Canonical recipes over time in post-training" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 07 页的解释写在这里 -->
+这一页（第 7/52 页）是整份 Slides 的**核心时间线**，Nathan Lambert 用一句话概括了现状：**过去一年里，后训练配方的形态变化，比前面三年加起来还要大。**
+
+他把 2022 到 2026 年的后训练标准配方（Canonical recipes）拆成了四代：
+
+1. **2022–2023（InstructGPT 时代）：经典三步走**
+   * **形态**：`SFT → Reward Model → RL`。
+   * **特点**：非常线性的三阶段管线，目标主要是把底座模型调教得听话、符合人类偏好。
+2. **2024（Llama 3、Tülu 3 时代）：成熟化与引入 RLVR**
+   * **形态**：在 InstructGPT 框架上不断加长、加细，增加了更多迭代阶段（比如多轮 Rejection Sampling、DPO），并且正式引入了 **RLVR（可验证奖励的强化学习）**。
+3. **2025（DeepSeek R1 时代）：大规模 RL 成为绝对主角**
+   * **形态**：推理能力（Reasoning）的爆发，让 **Large-scale RL** 从以前“锦上添花的最后一步”，变成了整个后训练管线的绝对核心（centerpiece）。
+4. **2026（MiMo-V2-Flash 等代表）：配方碎片化 → 多专家分治再合体**
+   * **形态**：不再试图用一套大杂烩配方把所有能力一次性训出来，而是**拆分成大量垂直领域的专家模型（many specialist models）**各自用最优方式训到极致，最后再把它们**合并/蒸馏回一个统一模型（merged back into one）**。
+   * **背后的原因**：当你把代码、数学、Agent、写作、多模态全部塞进同一个大规模 RL 进程里时，不同任务之间会严重“打架”（负迁移/跷跷板效应）。2026 年的工业解法就是**先分治（各自训专家），再合体（比如后面大概率会展开讲的 MOPD 多专家在线蒸馏或模型合并）**。
+
+---
+
+接下来几页应该会具体把这四代（尤其是 2026 年怎么“分治再合体”）展开画成架构图，可以直接翻第 8 页继续。
 
 ## 第 08 页
 
