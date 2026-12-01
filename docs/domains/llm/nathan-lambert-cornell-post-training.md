@@ -631,7 +631,29 @@ Nathan Lambert 按“两年一换代”的节奏，把整个后训练技术史�
 
 <img src="./assets/cornell-post-training/slide-23.webp" alt="讲义第 23 页：Harness specialization and design" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 23 页的解释写在这里 -->
+这一页（第 23/52 页）开始逐个拆解 6 大未解难题里的第 1 项（也是对算力门槛最友好、最适合学术界切入的一项）：**Harness specialization and design（脚手架的专用化与设计）**。
+
+整页非常凝练，核心拆成三个层面的研究机会：
+
+### 1. 避开巨头内卷的“蓝海选题区”
+
+副标题直接给学术界指了一条极其务实的差异化路线：
+
+* **解锁新领域与跨学科后训练（Unlocking new domains & cross-disciplinary post-training）**；
+* **深耕商业变现潜力低、但科学/社会价值高的场景（Applications with low-revenue prospects）**——Nathan Lambert 很直白地加了个括号：**大厂实验室一定会忽略这些方向（labs will ignore）**。前沿大厂只会重仓砸钱卷编程、金融、法律这类高毛利赛道，而大量冷门科研工作流、跨学科分析工具恰恰是没有巨头跟你抢的蓝海。
+
+### 2. 核心痛点：如何“驾驭模型干实活”的设计空间还远未开发
+
+* 原话非常精准：**把模型真正驯服并驱动到具体任务上产出生产力（wrangle models into productive work）的设计空间，目前探索得远远不够**。
+* 他特别点名了两个当前最缺深挖的抓手：**专用化（Specialization）**与**记忆机制（Memory）**——模型不只是单轮问答，如何在长周期任务里记住关键状态、复用历史经验并贴合特定工作流，目前几乎还停留在零散的工程试错阶段。
+
+### 3. 留给研究者的核心发问
+
+> *What are the main abstractions and methods for doing this work?*（做这件事，真正核心的**抽象层**和**方法论**到底是什么？）
+
+现在大家写 Agent 脚手架大多是在拼凑临时的 Prompt、硬编码的工作流和零碎的上下文截断规则（比如第 19 页的 CLM 就是试图给出一种“把上下文抽象成文件”的新范式）。谁能在这个方向提炼出像“操作系统进程/内存管理”那样干净通用的核心抽象与训练方法，哪怕不需要万卡集群，也能做出极高影响力的工作。
+
+这页很清晰，消化完可以直接翻 **第 24 页**看第 2 个难题！
 
 ## 第 24 页
 
