@@ -434,7 +434,40 @@ Nathan Lambert 在表格下方特意补了一句非常严谨的注脚，呼应�
 
 <img src="./assets/cornell-post-training/slide-16.webp" alt="讲义第 16 页：Base model releases are much less common" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 16 页的解释写在这里 -->
+这一页（第 16/52 页）用一张涵盖全球 **12 家主流开源模型实验室**的发布矩阵，直接给上一页（第 15 页）的 **Post-post-training** 提供了最硬核的现实注脚——**大家之所以不再从 Base Model 起步做后训练，不仅是因为从头训太贵，更是因为各大实验室现在根本不放出 Base Model 了。**
+
+### 1. 看懂矩阵里的四种发布策略（图例颜色）
+
+Nathan Lambert 统计了从 2023 年到 2026 年 11 月 19 日的发布演变（原始数据见页面底部的 [Raw data (CSV)](https://natolambert.com/slides/2026/cornell-post-training/data/base-model-matrix.csv)），把开源权重分成了三类：
+
+* **绿色（Full Base Model Released）**：完整开源底座模型（全尺寸 Base 随便下）。
+* **黄色（Size-Gated / Selective Base）**：只放小尺寸底座，**扣留旗舰大尺寸 Base**（比如只给 30B 以下的 Base，百亿/千亿级旗舰只给成品模型）。
+* **红色（Post-Trained / RL Only）**：**彻底不公开 Base Model**，只放出已经做完大规模 SFT/RL 的最终成品权重。
+
+---
+
+### 2. 三年来的剧烈演进趋势（从左到右）
+
+1. **2023 – 2024 年（全绿时代）**：
+   不管是西方的 `Llama 2 / 3.1`、`Mistral 7B`、`Gemma 1 & 2`，还是国内的 `Qwen 1 / 2.5`、`DeepSeek V2`、`GLM-4`，**几乎所有开源模型都会老老实实放出完整的 Base Model**，方便社区自己从头折腾 SFT 和 RL。
+2. **2025 年（黄牌试探，核心底座开始捂盘）**：
+   以 `Mistral Small 3/3.1` 和 `Qwen 3 (≤30B only)` 为代表，大厂开始只开放中小尺寸底座；`MiniMax M1/M2` 则率先彻底切入“只放后训练成品”的红色路线。
+3. **2026 年下半年（`May–Nov '26`，全面飘红）**：
+   在最近半年里，**绝大部分头部开源实验室都彻底停止公开 Base Model**，只发 `Post-Trained / RL Only` 权重：
+   * **西方代表**：Meta 转向 `Muse Spark / Glimmer`、Mistral 发布 `Mistral Large 4`，均不再提供公开 Base。
+   * **国内代表**：`Qwen 3.8 (2.4T / 27B)`、`DeepSeek-V4.1-Flash`、`Kimi K3 / K3.1 Pro`、`GLM-5.2 / 5.3 / Flash`、`MiniMax M3 / M3.1`、`MiMo-V2.6 Pro/Flash` 全部变成红色（无公开底座）。
+   * **极少数依然坚持全开源底座的“清流”**：目前只剩下 **NVIDIA Nemotron**（`Nemotron-3 Ultra / 3.5`）、**Google Gemma**（`Gemma 4 12B`）、**蚂蚁百灵 Ant Ling**（`Ling-2.6-1T / 3.0`）和 **IBM Granite**（`Granite 4.2`）。
+
+---
+
+### 3. 为什么大厂纷纷“藏起” Base Model？
+
+结合前面第 9–15 页的逻辑，原因非常直接：
+
+* **核心护城河已经转移到 Mid-training 和 RL 配方上**：如今的 Base Model 在预训练末期已经混入了大量高价值的合成推理数据（Mid-training），放出干净的 Base 等于把最核心的数据配比和推理先验直接白送给竞争对手。
+* **既然直接放出的就是最终 RL 成品，社区的研究范式也必须跟着变**——以后想做对齐、蒸馏或垂类适配，默认面对的就是一个已经高度对齐过的 `RL-only` 成品权重（即第 15 页说的 **Post-post-training**）。
+
+这页看完，整个“行业背景与现实约束”就彻底铺垫完了，接下来应该要进到他的研究选题和未来趋势部分了——可以翻第 17 页继续！
 
 ## 第 17 页
 
