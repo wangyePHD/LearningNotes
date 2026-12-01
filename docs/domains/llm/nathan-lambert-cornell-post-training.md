@@ -165,7 +165,16 @@ Nathan Lambert · Cornell University · [原讲义](https://natolambert.com/slid
 
 <img src="./assets/cornell-post-training/slide-08.webp" alt="讲义第 08 页：InstructGPT (Mar. 2022) — the canonical 3 steps" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 08 页的解释写在这里 -->
+这一页（第 8/52 页）展开讲第一代范式——**2022 年 3 月 [Ouyang et al., 2022](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-ouyang2022training)（InstructGPT）确立的“经典三步走”**：
+
+1. **Step 1：人类示范做 SFT**
+   从题库里抽 Prompt，让标注员手写高质量标准答案，拿这些示范数据对底座模型（GPT-3）做监督微调，得到初始对齐策略。
+2. **Step 2：人类排序训 Reward Model**
+   同一个 Prompt 让模型生成多个回答（图中 A、B、C、D），由标注员按好坏排序（如 `D > C > A > B`），用这些成对偏好数据训练一个**奖励模型（RM）**。
+3. **Step 3：用 PPO 对着 Reward Model 做强化学习**
+   抽新 Prompt 让策略模型生成回答，由 RM 打出标量分数 `r`，再用 **PPO** 更新模型参数。
+
+*(这一页大家都很熟，主要是作为 2022 年的“起点基准”放在这里，方便后面跟 2024–2026 年的复杂配方做对比。直接翻第 9 页就行。)*
 
 ## 第 09 页
 
