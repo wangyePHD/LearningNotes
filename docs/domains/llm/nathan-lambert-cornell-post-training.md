@@ -10,6 +10,16 @@ aside: false
 
 Nathan Lambert · Cornell University · [原讲义](https://natolambert.com/slides/2026/cornell-post-training/talk#1) · 52 页正文 + 3 页补充
 
+## 讲者档案：Nathan Lambert
+
+**开源后训练与 RLHF 研究者。** 曾任 Hugging Face 研究科学家、Ai2 后训练负责人，现任 Trillium Labs 执行董事。
+
+- **后训练配方：** Zephyr β、Tülu 2 复现 `SFT + DPO` 对齐；Tülu 3 公开了数据配比、DPO 与 RLVR 配方和训练代码。
+- **奖励模型评测：** [RewardBench 1 与 2](./rewardbench-rm-evaluation.md) 给 RM 提供了独立于 RL 训练的评测基准。
+- **开源底座与推理：** 从 OLMo、OLMoE 到 Olmo Hybrid；近期工作包括 TMax、Never Give Up 和 Context LMs。完整时间线见[第 11 页](#第-11-页)。
+
+**长期追踪：** [The RLHF Book](https://rlhfbook.com)、[Interconnects](https://interconnects.ai)、`@natolambert`。工程参考：`open-instruct`、`reward-bench`。
+
 ## 第 01 页
 
 <img src="./assets/cornell-post-training/slide-01.webp" alt="讲义第 01 页：Pushing Frontiers in Open Language Model Post-Training" width="2560" height="1440" loading="lazy" decoding="async">
