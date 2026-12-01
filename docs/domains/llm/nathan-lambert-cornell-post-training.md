@@ -659,7 +659,14 @@ Nathan Lambert 按“两年一换代”的节奏，把整个后训练技术史�
 
 <img src="./assets/cornell-post-training/slide-24.webp" alt="讲义第 24 页：Harness specialization and design" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 24 页的解释写在这里 -->
+这一页（第 24/52 页）承接上一页的“脚手架专用化与设计（Harness specialization and design）”，把第 19 页见过的 **Context Language Models（CLM，[Shao et al., 2026](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-shao2026clm)）** 再次拎出来，作为回答上一页那个核心问题（“到底什么才是更好的抽象层？”）的具体范例。
+
+右侧的 CLM 架构图我们在第 19 页已经拆解过，这一页**真正新增的核心信息在左侧那句点评里**，Nathan Lambert 借它点出了“让模型直接编辑自身上下文”带来的两个全新研究空间：
+
+* **打破外部硬编码，把“脚手架行为”变成可学习的 RL 专用化空间**：传统 Agent 依赖外围写死的上下文压缩（compaction）和固定脚手架命令；CLM 把上下文直接交回给模型自己编辑，等于把原本属于“外部工程规则”的动作吸收进了模型的策略空间，从而开启了各种极具想象力的 **RL 专用化（RL specialization）** 玩法——模型可以通过 RL 为特定垂直任务学会专属的记忆留存、状态追踪与历史剪枝策略。
+* **直接打通底层推理系统：主动 KV-Cache 管理**：这是这页非常内行的一笔，直接呼应了第 12–13 页提到的“带宽受限与 KV-Cache 膨胀”瓶颈（注意右侧 B 图中横轴专门统计的是 `Prefix-reuse PFLOPs / question`）。当模型自己决定何时、以何种结构改写上下文时，它不仅能省 token，还能从算法层直接参与 **KV-Cache 的前缀复用与显存管理**。
+
+这页把第 1 个未解难题（Harness 设计）收了个尾，下一页应该就要进入第 2 个难题（Character training）了——直接翻 **第 25 页**继续就行！
 
 ## 第 25 页
 
