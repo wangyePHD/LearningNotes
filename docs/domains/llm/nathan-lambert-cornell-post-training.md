@@ -335,7 +335,38 @@ Nathan Lambert · Cornell University · [原讲义](https://natolambert.com/slid
 
 <img src="./assets/cornell-post-training/slide-13.webp" alt="讲义第 13 页：So where is all the RL compute going?" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 13 页的解释写在这里 -->
+这一页（第 13/52 页）紧接上一页的算力账本，回答了一个最实际的问题：**既然前沿实验室把超过一半的算力都砸进了 RL，这些卡到底烧在什么地方了？**
+
+Nathan Lambert 指出，大规模工业级 RL 藏着 **4 个小规模实验根本看不出来的“隐形算力黑洞”**：
+
+---
+
+### 一、吞掉 RL 算力的 4 个隐形黑洞（左侧）
+
+1. **CoT 监控开销（占掉 ~20% 推理算力）**：在 2026 年 7 月 Hugging Face 事件之后，[OpenAI（2026.08）](https://openai.com/index/pacing-model-development-cyber-capabilities/) 披露，仅仅为了实时监控模型思维链（防范 Reward Hacking、欺骗或安全越界），额外跑监控模型的开销就占到了被监控推理算力的 **~20%**。
+2. **超长上下文与 KV-Cache 膨胀**：长周期采样（Long Rollouts）会让单条序列的 KV-Cache 和显存占用呈线性甚至平方级暴增（直接对应上一页提到的“带宽受限”瓶颈）。
+3. **重度依赖 LLM 裁判（Graders）**：一旦离开数学和代码这类能写规则校验的领域，现代 RL 环境必须调用大模型当裁判打分——**“出题-做题”在烧卡，“批改作业”同样在疯狂烧推理卡**。
+4. **小时级甚至天级的长程任务**：哪怕不是最顶尖的前沿模型，[Microsoft AI（2026.11）](https://microsoft.ai/news/rl-infrastructure-at-microsoft-ai/) 在生产环境中跑的 RL 任务中位数也已经超过 **1 小时**，单次 Rollout 吞吐量动辄达到**数百万 Token**。
+
+---
+
+### 二、真实生产数据有多夸张？（右侧图表拆解）
+
+右侧图表直接晒出了 [Microsoft AI（2026.11）](https://microsoft.ai/news/rl-infrastructure-at-microsoft-ai/)（[X 原帖](https://x.com/MicrosoftAI/status/2124922564304687393)）单日 **100 万次 Rollout** 的真实耗时分布，把任务清晰地分成了两种烧卡模式：
+
+* **单轮纯思考型（1 turn）：靠思维链长度硬堆时间**
+  * **日常指令遵循 / 视觉问答（Visual Q&A）**：中位数 **2 分钟**（1 轮）
+  * **数理科学（Math & science）**：中位数 **7 分钟**（1 轮）
+  * **竞赛级编程（Competitive coding）**：虽然也只有 **1 轮（1 turn）**，但中位数耗时直接飙到 **34 分钟**——全靠模型在 `<think>` 里反复自我推演和验证。
+* **多轮环境交互型（Multi-turn Agentic）：靠沙盒交互轮数拉爆周期**
+  * **工具调用（Tool use）**：中位数 **12 分钟**（13 轮交互）
+  * **深度网页研究（Web research）**：中位数 **51 分钟**（89 轮交互）
+  * **Web 开发（Web development）**：中位数 **58 分钟**（104 轮交互）
+  * **软件工程（Software engineering）**：中位数高达 **93 分钟（249 轮交互）**，长尾样本甚至能跑到 **10 小时**。
+
+*(注：正是因为一次软件工程 Rollout 动辄跑一个半小时、249 轮交互，传统的同步 PPO/GRPO 根本等不起，这才逼出了微软在博客里专门讲的异步 RL 框架和 Staleness 策略过时补偿机制。)*
+
+这页数据非常硬核，消化完可以翻第 14 页继续！
 
 ## 第 14 页
 
