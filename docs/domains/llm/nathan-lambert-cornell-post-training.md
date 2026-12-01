@@ -1241,13 +1241,60 @@ Nathan Lambert 的提醒是：**最影响研究成败的那一点洞见，可能
 
 <img src="./assets/cornell-post-training/slide-46.webp" alt="讲义第 46 页：Work that’s far less changed: Tülu 3, Olmo 2 &amp; 3" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 46 页的解释写在这里 -->
+这一页（第 46/52 页）正好承接前两页形成鲜明反转——相比于“套用成熟配方”或“搭单个评测基准”这类会被 AI 极速压缩的工作，像 **Tülu 3、Olmo 2 与 Olmo 3** 这种全链路前沿模型研发，**在 AI 时代其实远没有发生那么剧烈的变化**。
+
+---
+
+### 1. 为什么这类大型模型研发很难被 AI 轻易“提速”？
+
+Nathan Lambert 给出了两个非常贴近一线工程现实的原因：
+
+* **核心技术突破的含金量并无代差**：无论是 Olmo 团队还是顶尖学术界，在训练算法和数据配比上啃下来的那些关键研究突破，本质上与前沿闭源大厂的核心工作并无二致——它们都属于前几页提到的、高度依赖人类直觉与深度理解的“承重环节”。
+* **真正的瓶颈在于极高的“系统与组织复杂度”**：想要快速把一个前沿级别的大模型从头训完并稳定发布，背后需要协调极多环环相扣的训练阶段、多领域数据管线和大规模底层基础设施。Nathan 坦言，**Olmo 团队的规模其实已经撞上了这种组织复杂度的上限**；而且进入后训练深水区后，跨领域与跨系统的协同复杂度还在不断攀升——这类跨越团队、算力调度与多阶段依赖的系统工程，远不是靠 AI 自动多写几千行代码就能解决的。
+
+---
+
+### 2. 下方流程图：现代开源大模型的复杂度实景
+
+为了让听众直观感受“阶段到底有多繁杂”，下方放出了 **Olmo 3 全流程架构图**（[Olmo et al., 2025](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-teamolmo2025olmo3)），可以看到单个模型家族就已经演化成了一张庞大的多阶段分叉管线：
+
+* **前半段：三阶段铸造底座（`Olmo 3 Base`）**
+  1. **`Pretraining`（预训练）**：以海量网页文本（web text）为主力，辅以科学论文 PDF、代码等；
+  2. **`Midtraining`（中期训练）**：显著调高代码、数学、推理和问答（Q&A）类高质量数据的权重；
+  3. **`Long context`（长上下文扩展）**：混入合成数据、科学 PDF、长网页与代码，最终产出 `Olmo 3 Base`。
+* **后半段：三路并行的后训练分支**
+  * **`Olmo 3 Think`（深度思考版）**：`Think SFT` → `Think DPO` → `Think RLVR`；
+  * **`Olmo 3 Instruct`（通用指令版）**：从 `Think SFT` 向下分叉衔接 `Instruct SFT`，再依次经过 `Instruct DPO` → `Instruct RLVR`；
+  * **`Olmo 3 RL-Zero`（纯 RL 探索版）**：直接绕过 SFT 和 DPO，从 `Olmo 3 Base` 直连 `RL-Zero RLVR`。
+
+---
+
+把第 44–46 页连起来看，Nathan Lambert 对“AI 如何改变科研”的切分非常清醒：**单点实现、配方复刻会被 AI 几倍加速；但一旦进入这种多阶段耦合、跨数据与基础设施协同的系统级前沿探索，人的组织协调、判断与研究深度依然是绝对的瓶颈。**
+
+看完这页，可以继续翻 **第 47 页**！
 
 ## 第 47 页
 
 <img src="./assets/cornell-post-training/slide-47.webp" alt="讲义第 47 页：At Trillium Labs we aim to solve the open post-training problems and help the scientific community transition to the new era of AI research" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 47 页的解释写在这里 -->
+这一页（第 47/52 页）正式亮出了 Nathan Lambert 创办 **Trillium Labs** 的定位与愿景——把前半场的“6 大未解难题”和后半场的“AI 时代科研价值”收束到一起：**攻克开放后训练难题，同时帮助科学界平滑过渡到 AI 研究的新时代。**
+
+在搭建新的研究基础设施（infrastructure）与训练配方（recipes）时，他们给自己定下了四个由浅入深、极具学术含金量的核心目标：
+
+1. **开创并确立一个全新研究领域（Establish an area of study）**
+   * 举例：**RL 里的实证人格/性格训练（empirical character training in RL）**——把第 25–26 页提到的“黑盒对齐经验”，做成有量化指标、可复现的公开实证学科。
+2. **确立理解新现象的通用概念与话语体系（Establish the language used to understand something）**
+   * 举例：当年借 **Tülu 3** 提出并打响 **RLVR（带可验证奖励的强化学习）** 这一术语——用精准的概念命名，帮整个社区看清底层范式并对齐讨论框架。
+3. **打造真正能被广泛复用的公共基建——数据集与模型（Build datasets, or models, that are re-used）**
+   * 举例：**赋能 AI 安全领域的非营利机构（AI safety non-profits）**——呼应第 27 页提到的“数据公地”缺口，不光发论文刷榜，而是产出能让下游安全与学术研究者直接拿来二次开发的底座资产。
+4. **改变人们对大模型核心难题的思维方式（Change how people think about a problem facing LLMs）**
+   * 他在括号里诚实地加了一句：**这可能是最难的（likely the hardest）**——也是第 42–43 页所说的那小块最高阶的“承重（load-bearing）”科研价值：不是把既有指标再刷高两个点，而是重塑整个领域看待问题的视角。
+
+---
+
+这四条其实不仅是一家新实验室的宣言，也是给 AI 时代“不想只靠拼算力卷 SOTA 的研究者”的一份极高标准的科研坐标系。
+
+看完这页，就可以翻到 **第 48 页** 继续看最后几页的收尾了！
 
 ## 第 48 页
 
