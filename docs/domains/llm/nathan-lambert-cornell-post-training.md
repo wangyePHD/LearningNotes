@@ -888,7 +888,38 @@ Nathan Lambert 按“两年一换代”的节奏，把整个后训练技术史�
 
 <img src="./assets/cornell-post-training/slide-33.webp" alt="讲义第 33 页：Reasoning efficiency in RL" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 33 页的解释写在这里 -->
+这一页（第 33/52 页）给出了上一页 **Never Give Up（NGU）** 算法的实证训练曲线（同样出自 [Noukhovitch et al., 2026](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-noukhovitch2026ngu)），同时附上了 Nathan Lambert 一句非常坦诚的科研心得。
+
+---
+
+### 1. 三组训练曲线的核心战绩（3,000 步代码任务训练）
+
+对比基线 **GRPO（灰线）** 与 **GRPO + NGU（蓝线）** 在 `pass@1 (%)` 上的表现，越难的指标差距越悬殊：
+
+* **综合测试集（Combined Tests）**：
+  * `GRPO` 在前 500 步快速冲到 **~80%** 后便彻底陷入平台期、再无寸进；
+  * `+NGU` 则保持持续爬升，在 3,000 步时一路冲到 **~94%**。
+* **困难测试集（Hard Tests）**：
+  * `GRPO` 艰难爬升到 **~19%** 就彻底停滞；
+  * `+NGU` 展现出持续破局能力，最终飙升至 **~88%**（超过基线 4 倍以上）。
+* **全测试用例通过（All-Tests Pass，即完整做出整道题）**：
+  * **`GRPO` 全程死死趴在 `0%`**：印证了第 31–32 页的分析——因为初始模型在完整难题上通过率极低，固定 16 次采样撞不出正样本，导致整整 3,000 步零突破；
+  * **`+NGU` 在约 1,700 步后成功破冰**，随后一路拉升到 **~43%**，真正打通了最难任务的探索边界。
+
+---
+
+### 2. 副标题里的“科研大实话”：为什么动态批处理的公平对比“难得惊人”？
+
+Nathan Lambert 在副标题里感慨：*“这是我最确信方向完全正确的一篇论文，但要把 RL 实验做得绝对公平真的难得惊人（Shockingly hard）！”*
+
+这句吐槽直指 **动态采样 / 变长 Batch（Dynamic Batching）** 论文审稿和实验设计中最核心的争议点：
+
+* **横轴（`Training Steps`）背后的隐藏变量**：在 NGU 里，简单题采 4 条就被过滤掉、难题可能扩批到 20 条才凑够一个有效更新——也就是说，**每走 1 个 `Training Step`，NGU 和 Vanilla GRPO 消耗的 Rollout 采样次数、生成的总 Token 数（尤其是长尾难题的思维链长度）以及实际占卡时间（Wall-clock time）是不一样的**。
+* **对齐基准的抉择困境**：如果按“相同梯度更新步数”比，审稿人会质疑你每步多花了采样算力；如果强行按“相同总采样 Rollout 数”或“相同总生成 Token 数”对齐，不同题目的长度方差又会导致训练动态剧烈波动。如何在变批量 RL 中建立无懈可击的算力等量对比标准，本身就是做这类系统与算法交叉研究的一大难点。
+
+---
+
+到这里，第 4 个未解难题（Reasoning efficiency in RL）就全部讲完了。下一页应该正式进入算力门槛更高的第 5 个难题——**RL 的缩放定律（Scaling laws for RL）**，翻到 **第 34 页** 后告诉我即可！
 
 ## 第 34 页
 
