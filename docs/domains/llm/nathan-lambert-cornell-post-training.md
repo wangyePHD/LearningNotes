@@ -67,7 +67,61 @@ Nathan Lambert · Cornell University · [原讲义](https://natolambert.com/slid
 
 <img src="./assets/cornell-post-training/slide-05.webp" alt="讲义第 05 页：What is post-training" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 05 页的解释写在这里 -->
+这一页（第 5/52 页）是在给“什么是后训练（Post-training）”**下标准定义，并画出了现代工业界最核心的**多轮迭代闭环（引自 [RLHF Book, ch. 3](https://rlhfbook.com/c/03-training-overview#canonical-training-recipes)）。
+
+### 1. 一句话定义与三大优化手段
+
+* **定位**：后训练是一整套把“只会做下一个词预测的底座模型（Base Model）”，变成“真正在下游任务里好用的模型”的技术与最佳实践。
+* **三大核心方法**：
+  1. **SFT（监督微调）**：教模型指令格式和基础回答能力；
+  2. **偏好微调 / RLHF**：通过人类偏好或打分模型对齐主观体验；
+  3. **RLVR（可验证奖励的强化学习）**：用客观对错（如代码、数学）直接做强化学习。
+
+---
+
+### 2. 看懂下面这张流程图（核心在于“多轮循环”）
+
+这张图最关键的信息是：**现代后训练早就不是“跑一遍 SFT 再跑一遍 RL”的单行道，而是滚雪球式的多轮迭代（N rounds）：**
+
+1. **冷启动（左侧）**：
+   拿 `Base Model`，喂入百万级规模（`~1M+?`）的**人类 + 合成指令数据**，做初始指令微调（Initial IFT training），得到第 $N$ 轮的对齐模型 `Aligned Model N`。
+2. **构建评判者（下方）**：
+   用 `Aligned Model N` 配合百万级人类偏好数据，训出 **Reward Model**（或直接用 **LLM Judge**）。
+3. **偏好/RL 优化（中间）**：
+   复用偏好 Prompt，结合 Reward Model / LLM Judge，用 **DPO、PPO、拒绝采样（Rejection Sampling）或多种优化组合**，把模型推进到下一代 `Aligned Model N+1`。
+4. **核心闭环（顶部回环箭头）**：
+   **`Aligned Model N+1` 不会直接结束**，而是反过来生成**新的高质量合成回答（New Synthetic Completions）**，再喂回给下一轮作为训练数据，如此循环 $N$ 轮，直到性能达标才输出 `Final Model`。
+
+---
+
+**小提示**：这页画的是 2024–2025 年的经典多轮范式框架，往后翻他应该就会开始讲这套流程怎么演进到 2026 年的新形态了。看完直接翻下一页喊我。
+
+在 LLM 后训练语境下，**Rejection Sampling（拒绝采样微调，也常叫 RFT / Best-of-N SFT）** 的逻辑极其简单粗暴，一句话就能说透：**让模型自己多答几遍，挑出得分最高的那遍当“标准答案”，剩下的全扔掉，然后拿挑出来的高分答案做 SFT。**
+
+具体跑起来只有 3 步：
+
+1. **多路采样（Sample）**：对同一个 Prompt，让当前模型 `Aligned Model N` 用一定温度生成 $K$ 个候选回答（比如 $K = 8$ 或 $16$）。
+2. **打分过滤（Reject）**：用图里下方的 **Reward Model / LLM Judge**（或者代码/数学校验器）给这 $K$ 个回答打分，**只保留最高分（Best-of-N）或超过阈值的那 1~2 条**，其余低分回答全部“拒绝（扔掉）”。
+3. **监督微调（SFT）**：把留下的高分回答直接当成正样本，对模型做一轮标准的交叉熵 SFT 更新，得到 `Aligned Model N+1`。
+
+---
+
+### 为什么工业界特别爱用它？（对比 DPO / PPO）
+
+* **极度稳定，几乎不会训崩**：本质就是最普通的 SFT，没有 PPO/GRPO 的重要性采样、KL 惩罚、Critic 网络那些玄学超参，大集群上极易并行和复现。
+* **天然 On-policy**：用来训练的“好答案”是模型自己画/写出来的，完美贴合模型当前的分布，不会像外部数据 SFT 那样出现严重的分布错位。
+* **对应回第 5 页的流程图**：图里顶部那条 **`New Synthetic Completions x N rounds`** 的回环箭头，工业界最常用的落地方式其实就是**多轮迭代的 Rejection Sampling**——每一轮把当前模型能碰巧答对的上限（Best-of-N）固化成下一轮的平均水平（Pass@1），滚雪球一样把能力越滚越高。
+
+### 它的短板在哪？
+
+* **浪费了负样本**：低分回答直接扔掉了，模型只学了“应该怎么答”，没像 DPO/GRPO 那样显式学“绝对不能怎么答”（所以工业界常把它和 DPO/RL 搭配着用）。
+* **吃推理算力、有上限**：如果当前模型连采 64 次都答不对一道难题，Rejection Sampling 就完全拿不到正样本，学不动。
+
+---
+
+放到你熟悉的 **AIGC** 里，它其实就是“同一 Prompt 采 16 张图 → 美学/图文打分挑出 Top-1 → 拿这批 Top-1 图重新做标准 Flow Matching SFT”。
+
+这块清楚了的话，可以直接翻第 6 页继续。
 
 ## 第 06 页
 
