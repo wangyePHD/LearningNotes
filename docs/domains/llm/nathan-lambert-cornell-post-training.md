@@ -608,7 +608,24 @@ Nathan Lambert 按“两年一换代”的节奏，把整个后训练技术史�
 
 <img src="./assets/cornell-post-training/slide-22.webp" alt="讲义第 22 页：Major open problems in post-training" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 22 页的解释写在这里 -->
+这一页（第 22/52 页）正式切入下半场的正题——Nathan Lambert 梳理了当前后训练领域的 **6 个重大未解难题（Major open problems）**。
+
+整页最实用的信息在于他的排序逻辑：**严格按照算力消耗“从低到高”排列（Ranked from least to most compute intensive）**。对算力有限的学术界或中小团队来说，这几乎就是一份现成的“选题性价比阶梯图”——越靠前的课题，越不需要跟大厂拼万卡集群就能做出高含金量突破：
+
+1. **Harness specialization and design（脚手架的专用化与设计）** *(算力需求最低)*
+   * 呼应前面第 15–19 页的 Harvey 与 CLM：研究外围 Agent 脚手架（工具协议、上下文管理、沙盒反馈回路）该如何设计，以及如何与模型本身协同进化。
+2. **Character training（人格/性格训练）**
+   * 超越传统的“简单拒绝有害问题”，探索如何系统、可控地塑造模型的交互风格、诚实边界与长期一致性，而非靠零碎的偏好数据硬凑。
+3. **Open-source RL environments（开源 RL 环境）**
+   * 算法框架（GRPO 等）早已高度透明，如今真正稀缺的是高质量、可自动验证、抗 Reward Hacking 的多样化开源交互环境（类似第 19 页 TMax 在终端领域做的事情）。
+4. **Reasoning efficiency in RL（RL 中的推理效率）**
+   * 解决大规模 RL 带来的思维链冗长、“过度思考（Overthinking）”及推理延迟暴增问题，提升单位 Token 和单位算力的思考含金量。
+5. **Scaling laws for RL（RL 的缩放定律）**
+   * 预训练早已有成熟的 Chinchilla 等定量缩放定律，但 RL 在算力、Rollout 次数、环境复杂度与性能上限之间，至今缺乏可靠且可外推的定量预测规律。
+6. **Multi-agent scaling laws（多智能体缩放定律）** *(算力需求最高)*
+   * 当多个具备长周期推理能力的 Agent 协同、分工或演化成智能体群（Swarm）时，整体智能上限如何随 Agent 数量与交互深度缩放——这是当前最烧卡、也最接近 2028 下一代范式的前沿深水区。
+
+接下来他应该会按这个清单从轻到重逐个展开深挖，可以直接翻 **第 23 页**继续！
 
 ## 第 23 页
 
