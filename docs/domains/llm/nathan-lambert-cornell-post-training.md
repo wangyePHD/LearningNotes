@@ -180,7 +180,44 @@ Nathan Lambert · Cornell University · [原讲义](https://natolambert.com/slid
 
 <img src="./assets/cornell-post-training/slide-09.webp" alt="讲义第 09 页：DeepSeek R1 (Jan. 2025) — the RL era" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 09 页的解释写在这里 -->
+这一页（第 9/52 页）讲的是第三代范式的标志——**2025 年 1 月 [DeepSeek R1（Guo et al., 2025）](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-guo2025deepseek) 开启的“大规模 RL 时代”**。右侧流程图把 **GRPO** 和 **高级 Rejection Sampling** 串成一条工业级流水线。这四步并不只是 SFT 和 RL 交替跑两遍，而是**每一步都在解决上一步留下的问题**。
+
+### R1-Zero：先用纯 RL 挖出推理“种子”
+
+* **做法**：直接拿 `DeepSeek V3 Base`（**不做任何 SFT**），用推理题 + 规则奖励（Accuracy & Format）跑纯 RL（GRPO），得到 `DeepSeek R1 Zero`。
+* **作用与衔接**：纯 RL 能让底座涌现反思、回溯等长思维链能力，但 R1-Zero 可读性差、中英混杂，前期探索也慢。对它做采样，再经过过滤（Filter）和 DeepSeek V3 与人工润色（Refine），得到一批干净的**冷启动长思维链数据（Cold Start Long CoT）**。
+
+### 1. Reasoning SFT / Mid-training：先立规矩，再放开跑
+
+* **Cold-Start SFT**：回到 `DeepSeek V3 Base`，用数千条高质量 Long CoT 做冷启动 SFT，解决格式和可读性问题，例如 `<think>思考过程</think><answer>清晰总结</answer>`，得到 `R1 Dev-1`。
+* **为什么 PPT 写 `SFT / mid-training`？** R1 当时用少量数据做冷启动 SFT；Nathan Lambert 是从 2026 年的视角补了一笔：后来工业界也把海量合成推理数据放进预训练末期的 Mid-training，让底座在进 RL 前就有很强的推理先验，提高起步效率和上限。
+
+### 2. Reasoning RL：把推理上限拉满
+
+* **目标**：这一阶段先不管闲聊、写作等通用能力，集中把数学、代码、逻辑推理能力推到极限。
+* **做法**：在 `R1 Dev-1` 上对推理题跑大规模 RLVR，用可验证的规则奖励（准确率、格式），再加**语言一致性奖励**。通过统计 CoT 里目标语言的词占比，轻微牺牲一些跑分，换来不再中英乱串。
+* **产出**：客观题不依赖主观 Reward Model，可以集中投入算力，训出推理极强但偏科的 `R1 Dev-2`。
+
+### 3. Rejection-Sampling SFT：回到 Base，把推理能力与通用能力合起来
+
+**看清流程图里的箭头：这一步不是延续 `R1 Dev-2` 的权重，而是回到 `DeepSeek V3 Base` 重新做 SFT。** `R1 Dev-2` 经高强度推理 RL 后已经偏科且分布漂移，连简单问候也可能长篇思考，通用写作、角色扮演、指令遵循能力也会受影响。
+
+1. **榨干推理专家**：用 `R1 Dev-2` 对大量推理题做 Rejection Sampling，结合规则校验和 DeepSeek V3 模型过滤，去掉语言混杂、大段乱码、逻辑不通的样本，得到约 **60 万条推理数据**。
+2. **补齐通用能力**：从 `DeepSeek V3` 采出约 **20 万条通用数据**，涵盖写作、事实问答、翻译、角色扮演、自我认知等。
+3. **回到 Base 融合**：把这 **80 万条**混合数据拿回 `V3 Base` 做 **2 个 Epoch 的 SFT**，得到 `R1 Dev-3`。
+
+这就是「能力封装」：**用 RL 去探索高难推理路径，再把筛过的推理结果变成 SFT 数据，与通用数据一起训回底座**，而不是直接沿用专攻推理的 RL 权重。
+
+### 4. Final RL：既要聪明，又要好用
+
+在 `R1 Dev-3` 上，用**多样化 Prompt（Diverse Prompts）**跑最后一轮 RL：既提升推理，也对齐有用性（Helpfulness）与无害性（Harmlessness），得到最终的 `DeepSeek R1`。
+
+* **推理题**：继续用规则奖励，保住推理能力。
+* **通用题**：用偏好 Reward Model。评判有用性时只看 `<answer>`，不评判 `<think>`，避免干扰内部推理；评判无害性时，连 `<think>` 一起看。
+
+---
+
+**一句话总结：`冷启动 → RL 探索 → RS-SFT 重启融合 → 最终对齐`。** RL 擅长探索与突破上限，但容易偏科和漂移；SFT 配合 RS 擅长稳定吸收和融合能力，但不会自己探索新上限。R1 的转折点在于：**RL 不再只是收尾，而是驱动核心能力涌现、给下一轮 SFT 提供数据。** 第 10 页接着讲 2026 年的「训多个垂直 RL 专家 → 用在线蒸馏（MOPD）合体」。
 
 ## 第 10 页
 
