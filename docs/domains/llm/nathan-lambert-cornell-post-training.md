@@ -266,7 +266,30 @@ Nathan Lambert · Cornell University · [原讲义](https://natolambert.com/slid
 
 <img src="./assets/cornell-post-training/slide-11.webp" alt="讲义第 11 页：Three years of my post-training projects — bridging from replicating RLHF to the foundations of reasoning" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 11 页的解释写在这里 -->
+这一页（第 11/52 页）是 Nathan Lambert 团队（主要在 Ai2）过去三年开源后训练项目的**演进时间线**，标题很点题：**从“早期复现 RLHF”，一路走到“攻克推理（Reasoning）的底层基础”**。
+
+按技术重心，这条时间线可以切分成三个明显的阶段：
+
+### 1. 2023 年底 – 2024 年中：复现闭源对齐与建立评估标准
+
+* **对齐配方复现**：[Zephyr β](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-tunstall2023zephyr)（2023.10，用蒸馏 + DPO 复现 ChatGPT 体验的经典工作）与 [Tülu 2](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-ivison2023camels)（2023.11，早期开源指令微调与 DPO 配方标杆）。
+* **全开源底座与裁判基准**：推出完全开源底座 [OLMo](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-groeneveld2024olmo)（2024.02），并在 2024 年 3 月发布了开源界最常用的奖励模型评测基准 [RewardBench](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-lambert2024rewardbench)（解决当时大家训 RM 却不知道怎么量化好坏的痛点）。
+
+### 2. 2024 年底 – 2025 年：全开源配方成熟与 RLVR 爆发
+
+* **MoE 与第二代旗舰**：开源首个全透明 MoE 模型 [OLMoE](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-muennighoff2024olmoe)（2024.09）以及更强的底座 [OLMo 2](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-olmo20242)（2024.11）。
+* **后训练里程碑**：2024 年 11 月的 [Tülu 3](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-lambert2024t) 是开源后训练的集大成之作（把数据配比、DPO 和 **RLVR** 彻底开源并写透）；随后在 2025 年 6 月升级了更高难度的 [RewardBench 2](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-malik2025rewardbench)，并在 2025 年 11 月推出融合新后训练配方的 [Olmo 3](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-teamolmo2025olmo3)。
+
+### 3. 2026 年：新架构底座与推理/长上下文前沿探索
+
+* **架构演进**：2026 年 3 月推出 [Olmo Hybrid](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-merrill2026olmohybrid)（结合线性注意力与全注意力的混合架构，专门降低长思维链和长上下文的推理开销）。
+* **2026 年 6–9 月最新机制研究**：最近集中产出了三篇直击后训练底层机制的工作——[TMax](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-ivison2026tmax)、[Never Give Up](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-noukhovitch2026ngu)（针对 RL 探索枯竭与困难样本的持续探索机制）以及 [Context LMs](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-shao2026clm)。
+
+---
+
+**站内拓展阅读：** [RewardBench 1 与 2：Reward 模型训练好之后，到底怎么评测？](./rewardbench-rm-evaluation.md)
+
+**这页的承上启下作用**：前面 10 页讲完了宏观行业演进，这一页亮出他自己团队的实战履历，紧接着下一页（第 12 页）大概率就要开始展开讲“什么才算真正有科学影响力的后训练研究”以及他怎么挑课题了。可以翻第 12 页继续。
 
 ## 第 12 页
 
