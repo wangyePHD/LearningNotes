@@ -1140,7 +1140,9 @@ Nathan Lambert 用两句话精准概括了多智能体系统在算力经济学�
 
 <img src="./assets/cornell-post-training/slide-42.webp" alt="讲义第 42 页：What does it mean for an LLM to lead most R&amp;D work?" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 42 页的解释写在这里 -->
+这一页（第 42/52 页）沿用上一页的 Anthropic 研发自动化图：**Claude 主导了 26% 的模型研发任务，但“主导研发”到底按什么算？** 是按投入时间、写了多少代码，还是跑了多少实验？
+
+Nathan Lambert 的提醒是：**最影响研究成败的那一点洞见，可能只占整个流程很小的一部分。** 研究者受训练、被看重的，正是找出这一小部分的能力。完成了多少研发工作，不等于贡献了多少关键洞见。
 
 ## 第 43 页
 
