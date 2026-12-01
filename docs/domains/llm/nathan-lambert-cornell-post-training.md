@@ -223,7 +223,44 @@ Nathan Lambert · Cornell University · [原讲义](https://natolambert.com/slid
 
 <img src="./assets/cornell-post-training/slide-10.webp" alt="讲义第 10 页：MOPD (2026) — specialization &amp; on-policy distillation" width="2560" height="1440" loading="lazy" decoding="async">
 
-<!-- 第 10 页的解释写在这里 -->
+这一页（第 10/52 页）讲的正是 2026 年旗舰模型最核心的工业界新范式——**MOPD（Multi-Teacher On-Policy Distillation，多教师在线蒸馏）**（引自 [RLHF Book, ch. 3](https://rlhfbook.com/c/03-training-overview#canonical-training-recipes) 与 [Xiaomi LLM-Core Team et al., 2026](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-mimo2025flash)）。
+
+如果说上一页（第 9 页）的 DeepSeek-R1 还在用“单条线跑到底 + 拒绝采样 SFT 收尾”，那 2026 年的工业界已经彻底转向了“先分治训专家，再用在线蒸馏合体”的三阶段架构：
+
+---
+
+### 1. 看懂流程图里的三阶段流水线
+
+1. **Stage 1：共享通用底座（`Base Model → SFT Model`）**
+   先用初始 SFT（Initial SFT）和基础推理数据把底座模型拉齐，训出一个格式规范、具备基础指令遵循和推理能力的共享起点 `SFT Model`。
+2. **Stage 2：分赛道训出“偏科战神”（`SFT Model → Domain SFT → RL Teacher 1..N`）**
+   * 把业务拆成 $N$ 个互相独立的垂直赛道——比如图里的 **写作（Writing）、代码（Coding）、数学（Math）** 等。
+   * 每个赛道各自跑一遍 **Domain SFT**，再各自用最适合该领域的奖励函数（比如代码用单测、写作偏主观 Rubrics）单独跑 **Domain RL**，训出 $N$ 个只专精单一领域的 `RL Teacher`。
+   * **核心好处**：彻底避开了多任务混合 RL 时的“跷跷板效应”（比如猛训代码把写作语感训僵了）。每个 Teacher 都可以毫无顾忌地把自己领域的 RL 上限推到极致。
+3. **Stage 3：多教师在线蒸馏合体（`RL Teacher 1..N → MOPD → Final Model`）**
+   * 拿 Stage 1 的 `SFT Model` 作为统一的学生模型（Student），让它在各个领域的 Prompt 上做 **On-Policy Rollout（自己生成回答）**。
+   * 遇到数学题，就由数学 `RL Teacher N` 沿着学生生成的轨迹逐 Token 打分（算 Reverse KL 散度）；遇到代码题，就由代码 `RL Teacher 2` 逐 Token 指导；写作题同理。
+   * 最终把 $N$ 个垂直领域专家的巅峰能力，全部无损压缩进同一个 `Final Model` 里。
+
+---
+
+### 2. 对比第 9 页：为什么 MOPD 比 R1 的“RS-SFT 合体”更强？
+
+你刚才对第 9 页 R1 里的 `Rejection-Sampling SFT` 很感兴趣，MOPD 其实就是它的 **2026 升级版**：
+
+* **监督密度不同（Token 级 Logits vs. 整条硬文本）**：
+  R1 的 RS-SFT 是让专家模型生成死板的文本，再拿交叉熵硬背（One-hot 硬标签）；而 MOPD 是在学生自己踩出来的真实轨迹上，让对应领域的 RL Teacher 给出**逐 Token 的完整概率分布（Soft Logits）**，信息密度高得多，也没有暴露偏差（Exposure Bias）。
+* **工程扩展性不同**：
+  团队里负责代码的组、负责数学的组、负责创意写作的组可以**完全并行**地迭代各自的 `RL Teacher`，互不干扰；只要在发版前统一跑一轮 MOPD 合体即可，非常适合大厂多团队并行协作。
+
+---
+
+### 3. 工业界落地谱系（Lineage）
+
+* 这套范式由小米的 **MiMo-V2-Flash**（[Xiaomi LLM-Core Team et al., 2026](https://natolambert.com/slides/2026/cornell-post-training/talk#colloquium-ref-mimo2025flash)）率先系统提出并验证；
+* 随后迅速成为 2026 年旗舰模型的标配，包括 **DeepSeek V4**、NVIDIA **Nemotron 3 Ultra** 以及最新的 **GPT 系列模型** 都在采用这套路线。
+
+看完这页，后面应该就要开始讲具体的算力账本或未解难题了，准备好可以翻第 11 页！
 
 ## 第 11 页
 
