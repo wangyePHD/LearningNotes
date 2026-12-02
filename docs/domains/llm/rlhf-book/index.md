@@ -7,7 +7,7 @@
 ## 导论（Introductions）
 
 - [**01** · Introduction](./01-introduction.md)
-- **02** · A Tiny History of RLHF
+- [**02** · A Tiny History of RLHF](./02-related-works.md)
 - **03** · Training Overview
 
 ## 核心训练流程（Core Training Pipeline）
