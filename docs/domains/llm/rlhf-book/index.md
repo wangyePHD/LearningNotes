@@ -2,7 +2,7 @@
 
 原书：[RLHF and Post-Training — Nathan Lambert](https://rlhfbook.com/c/01-introduction)
 
-目录沿用原书的分组和章号。已收录的读书笔记和中文译文链接到站内对应页面，其余章节只列章名。
+目录沿用原书的分组和章号。读到哪一章，就新建一页站内笔记，并把对应章名变成站内链接；未开始的章节只列章名。
 
 ## 导论（Introductions）
 
@@ -12,7 +12,7 @@
 
 ## 核心训练流程（Core Training Pipeline）
 
-- [**04** · 指令微调（Instruction Fine-Tuning）](./04-instruction-tuning.md) · 中文译文
+- **04** · Instruction Fine-Tuning
 - **05** · Reward Modeling
 - **06** · Reinforcement Learning
 - **07** · Reasoning and Inference-Time Scaling
