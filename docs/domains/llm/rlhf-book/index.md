@@ -6,7 +6,7 @@
 
 ## 导论（Introductions）
 
-- **01** · Introduction
+- [**01** · Introduction](./01-introduction.md)
 - **02** · A Tiny History of RLHF
 - **03** · Training Overview
 
