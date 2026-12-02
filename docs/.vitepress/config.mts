@@ -14,7 +14,14 @@ const sections = [
       'image-rl-posttraining': '🖼️ 图像基模 RL 后训练',
     },
   },
-  { dir: 'domains/llm', title: '💬 语言模型与推理思考', overview: '领域概览与路线图' },
+  {
+    dir: 'domains/llm',
+    title: '💬 语言模型与推理思考',
+    overview: '领域概览与路线图',
+    subgroups: {
+      'rlhf-book': 'RLHF Book 精读',
+    },
+  },
   { dir: 'domains/multimodal', title: '🎙️ 多模态与跨模态对齐', overview: '领域概览与路线图' },
   {
     dir: 'domains/rl-aigc',
