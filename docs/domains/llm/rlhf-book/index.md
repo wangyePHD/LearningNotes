@@ -12,7 +12,7 @@
 
 ## 核心训练流程（Core Training Pipeline）
 
-- **04** · Instruction Fine-Tuning
+- [**04** · 指令微调（Instruction Fine-Tuning）](./04-instruction-tuning.md)
 - **05** · Reward Modeling
 - **06** · Reinforcement Learning
 - **07** · Reasoning and Inference-Time Scaling
