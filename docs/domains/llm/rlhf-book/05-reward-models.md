@@ -177,6 +177,29 @@ def compute_rm_loss(model, chosen_ids, chosen_mask, rejected_ids, rejected_mask)
 
 **第一站（5.0 + 5.1 全节）到这里就彻底拆透了。** 你先消化一下，看看 BT 的“平移不变性 / 梯度自衰减”或者上面代码里的 `last_token_idx` 有没有卡壳的地方；没问题我们就立刻推进第二站 **5.2 Outcome Reward Models（ORM）**！
 
+---
+
+## 5.2 结果奖励模型（Outcome Reward Models, ORM）
+
+> **一句话定位**：面向数学、代码等可验证任务的离线结果验证器（源自 GSM8K Verifier）。**无需成对偏好数据**，通过将最终对错标签广播到每个回复 Token，让模型在生成任意位置预测“顺着当前写下去最终能答对的概率”。
+
+* **架构**：与标准偏好 RM 相同（SFT 底座去 `lm_head` + `Linear(H, 1)`），但**全序列每个回复 Token 都输出标量**，不再只取 EOS 位置。
+* **训练机制（标签广播 + 逐 Token BCE）**：
+  * 将整条回复的最终二值对错标签 $r \in \{0, 1\}$ 复制到该回复的每一个 Token 上（Prompt 照例 Mask），计算逐词二分类交叉熵：
+
+    $$
+    \mathcal{L}_{\text{ORM}}(\theta) = -\frac{1}{T}\sum_{t=1}^{T}\Big[r\log p_\theta(s_t) + (1 - r)\log\big(1 - p_\theta(s_t)\big)\Big]
+    $$
+
+* **直觉原理**：单条样本虽存在“前半段对、后半段错却全标 0”的噪声，但在大样本交叉熵下，各位置输出会收敛到真实条件期望 $p_\theta(s_t) \to P(\text{最终正确} \mid x, y_{\le t})$，实现用廉价结果标签近似捕捉过程质量。
+* **推理期分数聚合**：单条回复产出逐 Token 概率曲线 $(p_1, \dots, p_T)$，Best-of-N 选优时常用 **Mean（平均）**、**Min（控单步崩坏的尾部风险）** 或 **连乘 $\prod_t p_t$（对数概率和）** 聚合成总分。
+* **核心概念辨析（常见误用避坑）**：很多论文把“用对错样本配对训的 BT 模型”也叫 ORM，二者本质不同：
+
+| 维度 | 对错数据训 BT | 正统 ORM |
+| --- | --- | --- |
+| **数据与损失** | 需同题配正负对；对比损失 | 单条独立 `0/1`；逐词 BCE |
+| **输出粒度** | 仅 EOS 吐 1 个相对标量 | 每词吐 `0~1` 绝对正确率 |
+
 <style scoped>
 .reward-figure { margin: 1.25rem 0 1.5rem; }
 .reward-figure p { margin: 0; }
