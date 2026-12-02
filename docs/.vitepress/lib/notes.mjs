@@ -6,6 +6,7 @@ import { TAG_VOCAB, TYPE_LABEL, STATUS_LABEL } from './tags.mjs'
 
 // VitePress 从仓库根目录启动（npm run dev / build），所以以 cwd 为基准找 docs/。
 export const DOCS_ROOT = resolve(process.cwd(), 'docs')
+export const LEARNING_CARDS_DIR = 'want-to-learn/cards'
 
 if (!existsSync(join(DOCS_ROOT, 'index.md'))) {
   throw new Error(`找不到文档目录 ${DOCS_ROOT}，请从仓库根目录运行 VitePress`)
@@ -44,7 +45,7 @@ export function splitFrontmatter(text) {
 }
 
 // 标题取正文第一个标题（跳过代码块）。
-function firstHeading(body) {
+export function firstHeading(body) {
   let inFence = false
   for (const line of body.split('\n')) {
     if (line.startsWith('```')) inFence = !inFence
@@ -121,6 +122,8 @@ export function collectNotes() {
   const notes = []
   const errors = []
   for (const rel of walk(DOCS_ROOT)) {
+    // 想学文档有自己的卡片索引，不混入正式笔记。
+    if (rel.startsWith(`${LEARNING_CARDS_DIR}/`)) continue
     if (!rel.endsWith('.md') || basename(rel) === 'index.md') continue
     const file = join(DOCS_ROOT, rel)
     const parsed = splitFrontmatter(readFileSync(file, 'utf8'))

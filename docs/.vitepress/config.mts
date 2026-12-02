@@ -132,7 +132,7 @@ export default defineConfig({
       {
         text: '💡 灵感与项目',
         items: [
-          { text: '想学清单', link: '/want-to-learn/' },
+          { text: '想学清单', link: '/want-to-learn/', activeMatch: '^/want-to-learn/' },
           { text: '💡 Idea 池', link: '/ideas/' },
           { text: '🚀 实战项目', link: '/projects/' }
         ]

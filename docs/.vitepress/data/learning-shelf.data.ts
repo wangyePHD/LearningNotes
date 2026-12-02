@@ -1,12 +1,11 @@
-import { readFileSync } from 'node:fs'
+import { createContentLoader } from 'vitepress'
 import { normalizeLearningItems } from '../lib/learning-shelf.mjs'
+import { LEARNING_CARDS_DIR } from '../lib/notes.mjs'
 
 declare const data: ReturnType<typeof normalizeLearningItems>
 export { data }
 
-export default {
-  watch: ['../../want-to-learn/items.json'],
-  load(files: string[]) {
-    return normalizeLearningItems(JSON.parse(readFileSync(files[0], 'utf8')))
-  },
-}
+export default createContentLoader(`${LEARNING_CARDS_DIR}/*.md`, {
+  includeSrc: true,
+  transform: normalizeLearningItems,
+})

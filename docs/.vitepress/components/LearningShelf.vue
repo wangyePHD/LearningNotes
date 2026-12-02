@@ -17,7 +17,7 @@ const archived = items.filter(item => item.status === 'archived')
     </header>
 
     <div v-if="active.length" class="card-grid">
-      <LearningCard v-for="item in active" :key="item.key" :item="item" />
+      <LearningCard v-for="item in active" :key="item.href" :item="item" />
     </div>
     <div v-else class="collection-empty">
       <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4h12v16l-6-4-6 4z" /></svg>
@@ -30,7 +30,7 @@ const archived = items.filter(item => item.status === 'archived')
     <details v-if="archived.length" class="archive">
       <summary>已归档 <span class="card-count">{{ archived.length }} 张</span></summary>
       <div class="card-grid">
-        <LearningCard v-for="item in archived" :key="item.key" :item="item" />
+        <LearningCard v-for="item in archived" :key="item.href" :item="item" />
       </div>
     </details>
   </main>

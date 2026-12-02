@@ -7,7 +7,7 @@ defineProps({
 </script>
 
 <template>
-  <article class="learning-card">
+  <a class="learning-card" :href="withBase(item.href)" :aria-label="`打开文档：${item.title}`">
     <div class="card-meta">
       <span v-if="item.kindLabel" class="card-kind">{{ item.kindLabel }}</span>
       <span class="card-status" :class="item.status">{{ item.statusLabel }}</span>
@@ -17,12 +17,9 @@ defineProps({
     <p v-if="item.firstStep" class="card-step"><strong>第一步</strong>{{ item.firstStep }}</p>
     <div class="card-footer">
       <time :datetime="item.added">{{ item.added }}</time>
-      <div v-if="item.url || item.note" class="card-links">
-        <a v-if="item.note" :href="withBase(item.note)" :aria-label="`查看笔记：${item.title}`">查看笔记 <span aria-hidden="true">→</span></a>
-        <a v-if="item.url" :href="item.url" target="_blank" rel="noopener noreferrer" :aria-label="`打开原文：${item.title}（新窗口）`">打开原文 <span aria-hidden="true">↗</span></a>
-      </div>
+      <span class="card-action" aria-hidden="true">打开文档 →</span>
     </div>
-  </article>
+  </a>
 </template>
 
 <style scoped>
@@ -38,9 +35,12 @@ defineProps({
   overflow-wrap: anywhere;
 }
 
-.learning-card:focus-within { border-color: var(--vp-c-brand-1); }
+.learning-card:hover, .learning-card:focus-visible {
+  border-color: var(--vp-c-brand-1);
+  box-shadow: var(--vp-shadow-2);
+}
 
-.card-meta, .card-footer, .card-links {
+.card-meta, .card-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -107,8 +107,8 @@ h2 {
   font-family: var(--vp-font-family-mono);
 }
 
-.card-links a { color: var(--vp-c-brand-1); }
-.card-links a:hover { text-decoration: underline; text-underline-offset: .2em; }
+.card-action { color: var(--vp-c-brand-1); }
+.learning-card:hover .card-action { text-decoration: underline; text-underline-offset: .2em; }
 
 @media (max-width: 600px) {
   .learning-card { min-height: 10.5rem; }
