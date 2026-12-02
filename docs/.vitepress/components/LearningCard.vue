@@ -3,17 +3,16 @@ import { withBase } from 'vitepress'
 
 defineProps({
   item: { type: Object, required: true },
-  featured: Boolean,
 })
 </script>
 
 <template>
-  <article class="learning-card" :class="{ featured }">
+  <article class="learning-card">
     <div class="card-meta">
       <span v-if="item.kindLabel" class="card-kind">{{ item.kindLabel }}</span>
       <span class="card-status" :class="item.status">{{ item.statusLabel }}</span>
     </div>
-    <h3>{{ item.title }}</h3>
+    <h2>{{ item.title }}</h2>
     <p v-if="item.why" class="card-why">{{ item.why }}</p>
     <p v-if="item.firstStep" class="card-step"><strong>第一步</strong>{{ item.firstStep }}</p>
     <div class="card-footer">
@@ -30,6 +29,7 @@ defineProps({
 .learning-card {
   display: flex;
   min-width: 0;
+  min-height: 14rem;
   flex-direction: column;
   padding: 1.4rem;
   border: 1px solid var(--vp-c-divider);
@@ -38,15 +38,7 @@ defineProps({
   overflow-wrap: anywhere;
 }
 
-.learning-card:not(.featured) { min-height: 14rem; }
-.learning-card:not(.featured):focus-within { border-color: var(--vp-c-brand-1); }
-
-.featured {
-  padding: 1rem 0 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
+.learning-card:focus-within { border-color: var(--vp-c-brand-1); }
 
 .card-meta, .card-footer, .card-links {
   display: flex;
@@ -82,17 +74,11 @@ defineProps({
 
 .card-status.learning { color: var(--vp-c-tip-1); }
 
-h3 {
+h2 {
   margin: 0 0 .5rem;
   font-size: 1.125rem;
   font-weight: 650;
   line-height: 1.45;
-}
-
-.featured h3 {
-  font-family: var(--editorial-font);
-  font-size: clamp(1.35rem, 2.5vw, 2rem);
-  font-weight: 600;
 }
 
 .card-why, .card-step {
@@ -125,6 +111,6 @@ h3 {
 .card-links a:hover { text-decoration: underline; text-underline-offset: .2em; }
 
 @media (max-width: 600px) {
-  .learning-card:not(.featured) { min-height: 10.5rem; }
+  .learning-card { min-height: 10.5rem; }
 }
 </style>

@@ -1,8 +1,3 @@
-const DAY = 24 * 60 * 60 * 1000
-const WEEK = 7 * DAY
-const MONDAY = Date.UTC(1970, 0, 5)
-const SHANGHAI_OFFSET = 8 * 60 * 60 * 1000
-
 const kinds = new Map([
   ['paper', '论文'], ['course', '课程'], ['tool', '工具'], ['article', '文章'], ['video', '视频'],
 ])
@@ -44,19 +39,8 @@ export function normalizeLearningItems(entries) {
     if (note && !/^\/(?![\s/\\])[^\s\\]*$/.test(note)) fail('note')
 
     return {
-      key: index, title, url, added, addedAt, kindLabel: kinds.get(kind) ?? '',
+      key: index, title, url, added, kindLabel: kinds.get(kind) ?? '',
       status, statusLabel: statuses.get(status), why: text('why'), firstStep: text('firstStep'), note,
     }
-  }).sort((a, b) => b.addedAt - a.addedAt || b.key - a.key)
-}
-
-export function pickWeeklyLearningItem(items, now = Date.now()) {
-  // 以北京时间周一为界；新卡至少存满一周才进轮换。候选不变时，同一周只显示一张。
-  const week = Math.floor((now + SHANGHAI_OFFSET - MONDAY) / WEEK)
-  const cutoff = MONDAY + (week - 1) * WEEK
-  const candidates = items.filter(item => item.status === 'pending' && item.addedAt <= cutoff)
-    .sort((a, b) => a.addedAt - b.addedAt || a.key - b.key)
-  if (!candidates.length) return null
-  const index = ((week % candidates.length) + candidates.length) % candidates.length
-  return candidates[index]
+  }).sort((a, b) => b.added.localeCompare(a.added) || b.key - a.key)
 }

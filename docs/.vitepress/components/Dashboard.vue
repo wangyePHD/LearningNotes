@@ -2,7 +2,6 @@
 import { ref, onMounted } from 'vue'
 import { withBase } from 'vitepress'
 import RepoHeatmap from './RepoHeatmap.vue'
-import LearningShelf from './LearningShelf.vue'
 
 const quote = ref('生活不可能像你想象得那么好，但也不会像你想象得那么糟。人的脆弱和坚强都超乎自己的想象。')
 const quoteFrom = ref('莫泊桑《一生》')
@@ -140,8 +139,6 @@ onMounted(() => {
         </div>
       </section>
     </div>
-
-    <LearningShelf compact class="learning-section" />
 
     <section class="dashboard-section activity-section">
       <RepoHeatmap />
@@ -427,7 +424,6 @@ onMounted(() => {
   margin-top: 4rem;
 }
 
-.learning-section,
 .activity-section {
   margin-top: 2.5rem;
 }
