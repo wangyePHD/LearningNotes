@@ -269,6 +269,7 @@ summary: '本清单在原 115 篇文献的基础上完成结构重构与缺口�
 
 - [主线 1：在线 RL 优化器演进线](./online-rl-optimizer-evolution.md)
 - [主线 3：Forward RL 的分布塌缩与 Reward Hacking](./reward-hacking/forward-rl-anti-collapse-overview.md)
+- [T2I RL 后训练多样性下降：机理、诊断与解决方案](./reward-hacking/t2i-post-training-diversity-reading-list.md)
 - [#34 Flow-GRPO（专题综述）](../vision/image-rl-posttraining/flow-grpo-survey-2026.md)
 - [#41 DiffusionNFT 与 DiffusionART（对比笔记）](./diffusionnft-vs-diffusionart.md)
 - [#46 DiffusionART](./diffusionart.md)

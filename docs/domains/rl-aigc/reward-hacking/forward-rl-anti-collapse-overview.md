@@ -39,4 +39,5 @@ summary: '在代理奖励不完美的前提下，如何防止 Forward RL 把基�
 
 ## 学习笔记 {#study-notes}
 
+- [T2I RL 后训练多样性下降：机理、诊断与解决方案](./t2i-post-training-diversity-reading-list.md)
 - [#131 What Does RL Post-Training Teach Text-to-Image Models?](./what-does-rl-teach-t2i.md)
