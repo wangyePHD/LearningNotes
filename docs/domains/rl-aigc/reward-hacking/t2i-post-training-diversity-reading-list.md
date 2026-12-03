@@ -9,7 +9,7 @@ summary: 'T2I RL 后训练多样性（Diversity）的完整分类清单（共 15
 
 [← 返回主线 3 · 学习笔记](./forward-rl-anti-collapse-overview.md#study-notes) · [T2I 后训练学习索引](../t2i-post-training-reading-index.md#study-notes)
 
-**T2I RL 后训练多样性（Diversity）** 的完整分类清单（共 **15 篇 T2I 本体 + 4 篇 LLM 跨领域高价值借鉴**），已标出读完的 6 篇。
+**T2I RL 后训练多样性（Diversity）** 的完整分类清单（共 **15 篇 T2I 本体 + 4 篇 LLM 跨领域高价值借鉴**），已标出读完的 7 篇。
 
 ## 一、机理与诊断（为什么会塌？怎么测？）
 
@@ -27,7 +27,7 @@ summary: 'T2I RL 后训练多样性（Diversity）的完整分类清单（共 15
 ## 三、分布级正则与后验采样（改 Regularizer / Objective）
 
 * [DFR: Distribution-Based Regularization for Reward Fine-Tuning Diffusion and Flow Models (2610.24897)](https://arxiv.org/html/2610.24897) `[已读]` — 分布凸泛函一阶变分，把 FD / MMD / DreamSim 拆成单样本可加奖励（同奖励多样性 +29%）。
-* **DDRL** (NVIDIA, 2025.12) — RL 混入高质量真实数据流匹配损失，直接锚定自然图像流形。
+* [**DDRL** (NVIDIA, 2025.12)](https://arxiv.org/abs/2512.04332) `[已读]` — RL 混入高质量真实数据流匹配损失，直接锚定自然图像流形。
 * **Gradient-Informed GFlowNets** (ICLR 2025) — 用梯度引导 GFlowNet 对齐扩散后验以保多模式覆盖。
 * **Directional Decoupling Alignment** (CVPR 2026) — 通过方向解耦对齐缓解扩散 RL 的偏好模式塌缩。
 * **ORW-CFM-W2** — 在流匹配 RL 中引入 Wasserstein-2 分布惩罚。
@@ -51,3 +51,4 @@ summary: 'T2I RL 后训练多样性（Diversity）的完整分类清单（共 15
 - [DiverseGRPO: Mitigating Mode Collapse in Image Generation via Diversity-Aware GRPO](./diversegrpo.md)
 - [DRIFT / Beyond the Dirac Delta](./drift.md)
 - [ReNFT: Repairing Mode Collapse in Reward Post-Training](./renft.md)
+- [DDRL: Data-regularized Reinforcement Learning for Diffusion Models at Scale](./ddrl.md)

@@ -273,6 +273,7 @@ summary: '本清单在原 115 篇文献的基础上完成结构重构与缺口�
 - [#34 Flow-GRPO（专题综述）](../vision/image-rl-posttraining/flow-grpo-survey-2026.md)
 - [#41 DiffusionNFT 与 DiffusionART（对比笔记）](./diffusionnft-vs-diffusionart.md)
 - [#46 DiffusionART](./diffusionart.md)
+- [#87 DDRL](./reward-hacking/ddrl.md)
 - [#93 DiffusionOPD](./opd/diffusionopd.md)
 - [#95 Centered Reward Distillation](./reward-hacking/crd-centered-reward-distillation.md)
 - [#110 Z-Image](../vision/z-image.md)
