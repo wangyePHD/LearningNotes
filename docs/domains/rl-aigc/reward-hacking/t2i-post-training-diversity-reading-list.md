@@ -50,3 +50,4 @@ summary: 'T2I RL 后训练多样性（Diversity）的完整分类清单（共 15
 - [#131 What Does RL Post-Training Teach Text-to-Image Models?](./what-does-rl-teach-t2i.md)
 - [DiverseGRPO: Mitigating Mode Collapse in Image Generation via Diversity-Aware GRPO](./diversegrpo.md)
 - [DRIFT / Beyond the Dirac Delta](./drift.md)
+- [ReNFT: Repairing Mode Collapse in Reward Post-Training](./renft.md)
