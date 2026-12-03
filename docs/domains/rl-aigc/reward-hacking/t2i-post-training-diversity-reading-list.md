@@ -9,7 +9,7 @@ summary: 'T2I RL 后训练多样性（Diversity）的完整分类清单（共 15
 
 [← 返回主线 3 · 学习笔记](./forward-rl-anti-collapse-overview.md#study-notes) · [T2I 后训练学习索引](../t2i-post-training-reading-index.md#study-notes)
 
-**T2I RL 后训练多样性（Diversity）** 的完整分类清单（共 **15 篇 T2I 本体 + 4 篇 LLM 跨领域高价值借鉴**），已标出读完的 5 篇。
+**T2I RL 后训练多样性（Diversity）** 的完整分类清单（共 **15 篇 T2I 本体 + 4 篇 LLM 跨领域高价值借鉴**），已标出读完的 6 篇。
 
 ## 一、机理与诊断（为什么会塌？怎么测？）
 
@@ -35,7 +35,7 @@ summary: 'T2I RL 后训练多样性（Diversity）的完整分类清单（共 15
 ## 四、采样 / Prompt / 时间步干预（不改主目标，改过程）
 
 * [Late Activation (2612.02142)](https://arxiv.org/html/2612.02142) `[已读]` — 训练全开、推理高噪步关 LoRA，保 96% 奖励并拉高 25% CLIP 多样性（实测 ART 多样性比 NFT 更低）。
-* [DRIFT / Beyond the Dirac Delta (2601.12401)](https://arxiv.org/html/2601.12401v4) — 采样选聚集子集 + 随时间退火的 Prompt 嵌入加噪 + 多样性奖励塑形三管齐下。
+* [DRIFT / Beyond the Dirac Delta (2601.12401)](https://arxiv.org/html/2601.12401v4) `[已读]` — 采样选聚集子集 + 随时间退火的 Prompt 嵌入加噪 + 多样性奖励塑形三管齐下。
 * **Explore or Converge?** (2026.08) — 按去噪前中后期切分探索与收敛目标，打破时间奖励同质化。
 
 ## 五、跨领域 LLM 高价值借鉴（T2I 尚未做透的空白）
@@ -49,3 +49,4 @@ summary: 'T2I RL 后训练多样性（Diversity）的完整分类清单（共 15
 
 - [#131 What Does RL Post-Training Teach Text-to-Image Models?](./what-does-rl-teach-t2i.md)
 - [DiverseGRPO: Mitigating Mode Collapse in Image Generation via Diversity-Aware GRPO](./diversegrpo.md)
+- [DRIFT / Beyond the Dirac Delta](./drift.md)
