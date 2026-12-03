@@ -36,3 +36,7 @@ summary: '在代理奖励不完美的前提下，如何防止 Forward RL 把基�
 |  | `#46` [DiffusionART](https://arxiv.org/html/2610.12572v1) | 用信赖域掩码二次恢复，解决锚点漂移且免调 EMA |
 |  | `#92` [Forty Shades of Blue](https://arxiv.org/abs/2609.14896) `[跨领域·LLM]` | 模式条件化 + 质量门控多样性的通用防塌缩思想 |
 | **3. 止血层·数据/CFG** | `#113` [Qwen-Image-2.0-RL](https://arxiv.org/abs/2606.27608) | 组内奖励极差筛 Prompt + Hybrid CFG 防止先验退化 |
+
+## 学习笔记 {#study-notes}
+
+- [#131 What Does RL Post-Training Teach Text-to-Image Models?](./what-does-rl-teach-t2i.md)

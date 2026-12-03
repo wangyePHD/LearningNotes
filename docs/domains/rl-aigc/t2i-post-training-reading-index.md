@@ -276,3 +276,4 @@ summary: '本清单在原 115 篇文献的基础上完成结构重构与缺口�
 - [#95 Centered Reward Distillation](./reward-hacking/crd-centered-reward-distillation.md)
 - [#110 Z-Image](../vision/z-image.md)
 - [#112 DeepGen 1.0](../vision/deepgen.md)
+- [#131 What Does RL Post-Training Teach Text-to-Image Models?](./reward-hacking/what-does-rl-teach-t2i.md)
