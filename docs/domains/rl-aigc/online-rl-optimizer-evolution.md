@@ -7,7 +7,7 @@ summary: '没有显式步级似然时，怎么把终局的奖励信号，低方�
 
 # 主线 1：在线 RL 优化器演进线
 
-[← 返回 T2I 后训练学习索引 · 3A](./t2i-post-training-reading-index.md#online-rl-optimizers)
+[← 返回 T2I 后训练学习索引 · 学习笔记](./t2i-post-training-reading-index.md#study-notes)
 
 既然你已经在跑 [DiffusionNFT](https://arxiv.org/html/2509.16117v1) 和 [DiffusionART](https://arxiv.org/html/2610.12572v1)，这一讲不堆基础概念，直接顺着“前一代卡在哪 → 下一代怎么破”的因果链，把反向 SDE、前向无似然、最优控制三条路线收进同一张大图里。
 

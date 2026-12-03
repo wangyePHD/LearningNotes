@@ -9,9 +9,7 @@ summary: '本清单在原 115 篇文献的基础上完成结构重构与缺口�
 
 本清单在原 115 篇文献的基础上完成结构重构与缺口补全，共收录 **131 篇具体工作**（外加 **3 篇大综述** 与 **3 个持续追踪仓库**），按 **6 大正交问题支柱 + 1 个横切理论诊断层** 重新归类并统一连续编号（`#1`–`#131`）。
 
-原论文与项目链接沿用新版清单；有对应笔记的条目另附「站内笔记」或相关笔记。每新增一篇学习笔记，就在对应条目添加链接，不提前建空白页。
-
-<!-- 保持下方条目编号稳定，Tier 0 用编号索引。新论文笔记按所属专题放置，在对应条目后追加相对路径的 [站内笔记](./...)。只做过横向对比的页标成「站内对比笔记」，不当作专篇。 -->
+<!-- 保持文献编号稳定。站内笔记统一追加到页末「学习笔记」，不插入文献条目。 -->
 
 ### 本次修正说明
 
@@ -86,10 +84,6 @@ summary: '本清单在原 115 篇文献的基础上完成结构重构与缺口�
 
 ### 3A. 在线 RL 核心优化器（25 篇） {#online-rl-optimizers}
 
-**学习笔记**
-
-- [主线 1：在线 RL 优化器演进线](./online-rl-optimizer-evolution.md)
-
 **经典奠基（3 篇）**
 
 31. **DDPO** (2023) — 首次把去噪建模为 MDP 做策略梯度。
@@ -98,7 +92,7 @@ summary: '本清单在原 115 篇文献的基础上完成结构重构与缺口�
 
 **反向 SDE 策略梯度流派（7 篇）**
 
-34. **Flow-GRPO** (2505.05470, 2025.05) — ODE 转边际等价 Flow-SDE，开启流模型在线 GRPO。 · [专题综述](../vision/image-rl-posttraining/flow-grpo-survey-2026.md)
+34. **Flow-GRPO** (2505.05470, 2025.05) — ODE 转边际等价 Flow-SDE，开启流模型在线 GRPO。
 35. **DanceGRPO** (2025.05) — 常数噪声调度，打通图像与视频生成 GRPO。
 36. **Flow-CPS** (2025.09) — 修复 Flow-SDE 破坏噪声调度系数导致的噪点伪影。
 37. **GRPO-Guard** (2025.10) — 修复 SDE 策略比率负偏置引发的隐式过优化。
@@ -108,12 +102,12 @@ summary: '本清单在原 115 篇文献的基础上完成结构重构与缺口�
 
 **前向无似然 / 隐式策略主线（6 篇）**
 
-41. **[DiffusionNFT](https://arxiv.org/html/2509.16117v1)** (2509.16117, ICLR 2026 Oral) — 抛弃反向 SDE 似然，在前向加噪流匹配里显式组合正负隐式策略。 · [站内对比笔记](./diffusionnft-vs-diffusionart.md)
+41. **[DiffusionNFT](https://arxiv.org/html/2509.16117v1)** (2509.16117, ICLR 2026 Oral) — 抛弃反向 SDE 似然，在前向加噪流匹配里显式组合正负隐式策略。
 42. **AWM (Advantage Weighted Matching)** (2025.09) — 优势加权流匹配，对齐预训练目标。
 43. **AdvantageFlow** (2026.05) — 将流模型 RL 转化为优势加权最小二乘问题。
 44. **MeanFlowNFT** (2026.06) — 把前向无似然 RL 推广至 MeanFlow 少步生成器。
 45. **MEND** (2026.10) — 近端速度匹配（Proximal Velocity Matching），按组封顶奖励并直接对标 DiffusionNFT。
-46. **[DiffusionART](https://arxiv.org/html/2610.12572v1)** (2610.12572, 2026.10) — 聚合优先奖励倾斜与信赖域掩码更新，无需可微 RM、支持 ODE 采样与成对奖励。 · [站内笔记](./diffusionart.md)
+46. **[DiffusionART](https://arxiv.org/html/2610.12572v1)** (2610.12572, 2026.10) — 聚合优先奖励倾斜与信赖域掩码更新，无需可微 RM、支持 ODE 采样与成对奖励。
 
 **最优控制 / 伴随匹配 / 有限差分（3 篇）**
 
@@ -190,9 +184,9 @@ summary: '本清单在原 115 篇文献的基础上完成结构重构与缺口�
 
 ### 5A. 多目标 RL 合体与 On-Policy 蒸馏（4 篇）
 
-93. **[DiffusionOPD](https://github.com/ali-vilab/DiffusionOPD)** (SIGGRAPH Asia 2026) — 专才 RL 教师 + 沿学生自采轨迹的闭式反向 KL 在线蒸馏，显著压制联合多奖励 RL 与级联 RL。 · [站内笔记](./opd/diffusionopd.md)
+93. **[DiffusionOPD](https://github.com/ali-vilab/DiffusionOPD)** (SIGGRAPH Asia 2026) — 专才 RL 教师 + 沿学生自采轨迹的闭式反向 KL 在线蒸馏，显著压制联合多奖励 RL 与级联 RL。
 94. **Structure-Guided OPD** (2026.10) — 结构引导的扩散在线策略蒸馏。
-95. **Centered Reward Distillation** (2026.03) — 中心化奖励蒸馏稳定扩散对齐。 · [站内笔记](./reward-hacking/crd-centered-reward-distillation.md)
+95. **Centered Reward Distillation** (2026.03) — 中心化奖励蒸馏稳定扩散对齐。
 96. **OPD Image-to-Video** (2026.09) `[跨模态·Video]` — 图生视频跨模态在线蒸馏迁移。
 
 ### 5B. 少步蒸馏与后训练协同（4 篇）
@@ -218,9 +212,9 @@ summary: '本清单在原 115 篇文献的基础上完成结构重构与缺口�
 107. **Seedream 3.0** (2025.04) — REPA + 轨迹定制 + 少步加速与双语文字对齐。
 108. **Seedream 4.0** (2025.09) — 统一生图与编辑的 4K 高效 DiT 后训练体系。
 109. **HunyuanImage 3.0** (2025.09) — 双向验证分层 Caption + CoT 先思考再画 + MixGRPO / SRPO + ReDA。
-110. **Z-Image** (2025.11) — BM25 稀有度 SFT + Model Merging + Decoupled DMD & DMDR 少步 RL 一体化。 · [站内笔记](../vision/z-image.md)
+110. **Z-Image** (2025.11) — BM25 稀有度 SFT + Model Merging + Decoupled DMD & DMDR 少步 RL 一体化。
 111. **LongCat-Image** (2025.12) — 开源中英双语生图底座后训练实践。
-112. **DeepGen 1.0** (2026.02) — 轻量统一多模态生图/编辑模型后训练。 · [站内笔记](../vision/deepgen.md)
+112. **DeepGen 1.0** (2026.02) — 轻量统一多模态生图/编辑模型后训练。
 113. **[Qwen-Image-2.0-RL](https://arxiv.org/abs/2606.27608)** (2606.27608, 2026.06) — VLM CoT 复合裁判 + Hybrid CFG 在线 GRPO + 分任务专才教师 + 多教师 On-Policy Distillation 合体。
 114. **OmniGen2** (2025.06 / 2026.04) — 多阶段指令对齐课程与上下文生图。
 115. **Human-Preference Post-Training for Image Editing** (CVPR 2026) — 在 Qwen-Image-Edit 上落地的编辑偏好后训练与 RealPref-Bench。
@@ -270,3 +264,14 @@ summary: '本清单在原 115 篇文献的基础上完成结构重构与缺口�
 | **Tier 0 · 精读源码与公式** | **17 篇** | `#34 Flow-GRPO`、`#41 DiffusionNFT`、`#46 DiffusionART`、`#48 RAM`、`#53 GDPO`、`#54 Rethinking Design Space`、`#68 Diffusion-DPO`（或 `#85 SRPO`）、`#86 GARDO`、`#89 Late Activation`、`#91 ArtifactReward`、`#18 DiT-Reward`、`#21 AutoRubric-T2I`、`#93 DiffusionOPD`、`#110 Z-Image`、`#113 Qwen-Image-2.0-RL`、`#128 Designing RL`、`#131 What Does RL Teach` | 吃透在线 vs 离线对照、反塌缩机理、潜变量裁判、OPD 合体与白盒归因 |
 | **Tier 1 · 读清 Method + 消融表** | **约 35 篇** | 按当前课题定向通读：做算法优化扫支柱三 3A/3B；做裁判与多样性扫支柱二 2B/2C 与支柱四；做评测对齐扫支柱二 2D 与横切层 | 掌握主流变体的改动点、超参敏感性与真实收益边界 |
 | **Tier 2 · 字典式查阅** | **约 79 篇** | 其余论文只记上面的一句定位 | 写 Related Work、排查特定子问题（编辑、少步蒸馏、安全擦除、UMM）时按需翻阅 |
+
+## 学习笔记 {#study-notes}
+
+- [主线 1：在线 RL 优化器演进线](./online-rl-optimizer-evolution.md)
+- [#34 Flow-GRPO（专题综述）](../vision/image-rl-posttraining/flow-grpo-survey-2026.md)
+- [#41 DiffusionNFT 与 DiffusionART（对比笔记）](./diffusionnft-vs-diffusionart.md)
+- [#46 DiffusionART](./diffusionart.md)
+- [#93 DiffusionOPD](./opd/diffusionopd.md)
+- [#95 Centered Reward Distillation](./reward-hacking/crd-centered-reward-distillation.md)
+- [#110 Z-Image](../vision/z-image.md)
+- [#112 DeepGen 1.0](../vision/deepgen.md)
