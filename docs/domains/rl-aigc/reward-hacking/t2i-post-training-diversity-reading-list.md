@@ -9,7 +9,7 @@ summary: 'T2I RL 后训练多样性（Diversity）的完整分类清单（共 15
 
 [← 返回主线 3 · 学习笔记](./forward-rl-anti-collapse-overview.md#study-notes) · [T2I 后训练学习索引](../t2i-post-training-reading-index.md#study-notes)
 
-**T2I RL 后训练多样性（Diversity）** 的完整分类清单（共 **15 篇 T2I 本体 + 4 篇 LLM 跨领域高价值借鉴**），已标出读完的 4 篇。
+**T2I RL 后训练多样性（Diversity）** 的完整分类清单（共 **15 篇 T2I 本体 + 4 篇 LLM 跨领域高价值借鉴**），已标出读完的 5 篇。
 
 ## 一、机理与诊断（为什么会塌？怎么测？）
 
@@ -20,7 +20,7 @@ summary: 'T2I RL 后训练多样性（Diversity）的完整分类清单（共 15
 ## 二、组内样本级多样性奖励 / 优势塑形（改 Reward / Advantage）
 
 * [GARDO (2512.24138)](https://arxiv.org/html/2512.24138v1) `[已读]` — DINOv3 最近邻距离 × 仅放大正优势 + 门控 KL + 滚动锚点（实测兼容 DiffusionNFT）。
-* **DiverseGRPO** (CVPR 2026) — 在 GRPO 中加入组级多样性感知奖励缓解模式塌缩。
+* [**DiverseGRPO** (CVPR 2026 Highlight, arXiv:2512.21514)](https://arxiv.org/abs/2512.21514) `[已读]` — 在 GRPO 中加入组级多样性感知奖励缓解模式塌缩。
 * **DPP-GRPO** — 用行列式点过程（DPP）度量组内多样性并注入奖励。
 * **Miao et al.** (CVPR 2024) — *Training Diffusion Models Towards Diverse Image Generation with Reinforcement Learning*，早期扩散多样性 RL 基线。
 
@@ -48,3 +48,4 @@ summary: 'T2I RL 后训练多样性（Diversity）的完整分类清单（共 15
 ## 学习笔记 {#study-notes}
 
 - [#131 What Does RL Post-Training Teach Text-to-Image Models?](./what-does-rl-teach-t2i.md)
+- [DiverseGRPO: Mitigating Mode Collapse in Image Generation via Diversity-Aware GRPO](./diversegrpo.md)
