@@ -274,6 +274,7 @@ summary: '本清单在原 115 篇文献的基础上完成结构重构与缺口�
 - [#41 DiffusionNFT 与 DiffusionART（对比笔记）](./diffusionnft-vs-diffusionart.md)
 - [#46 DiffusionART](./diffusionart.md)
 - [#87 DDRL](./reward-hacking/ddrl.md)
+- [#92 Forty Shades of Blue / MoDA](./reward-hacking/moda.md)
 - [#93 DiffusionOPD](./opd/diffusionopd.md)
 - [#95 Centered Reward Distillation](./reward-hacking/crd-centered-reward-distillation.md)
 - [#110 Z-Image](../vision/z-image.md)

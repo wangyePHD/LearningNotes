@@ -9,7 +9,7 @@ summary: 'T2I RL 后训练多样性（Diversity）的完整分类清单（共 15
 
 [← 返回主线 3 · 学习笔记](./forward-rl-anti-collapse-overview.md#study-notes) · [T2I 后训练学习索引](../t2i-post-training-reading-index.md#study-notes)
 
-**T2I RL 后训练多样性（Diversity）** 的完整分类清单（共 **15 篇 T2I 本体 + 4 篇 LLM 跨领域高价值借鉴**），已标出读完的 7 篇。
+**T2I RL 后训练多样性（Diversity）** 的完整分类清单（共 **15 篇 T2I 本体 + 4 篇 LLM 跨领域高价值借鉴**），已标出读完的 8 篇。
 
 ## 一、机理与诊断（为什么会塌？怎么测？）
 
@@ -41,7 +41,7 @@ summary: 'T2I RL 后训练多样性（Diversity）的完整分类清单（共 15
 ## 五、跨领域 LLM 高价值借鉴（T2I 尚未做透的空白）
 
 * [Does RL Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model? (2504.13837)](https://arxiv.org/abs/2504.13837) — LLM 界 `pass@k` 锐化 vs 覆盖率收缩的奠基诊断论文。
-* [Forty Shades of Blue / MoDA (2609.14896)](https://arxiv.org/abs/2609.14896) — 编号 Mode Token + 质量门控群体多样性竞争（T2I 几乎空白）。
+* [Forty Shades of Blue / MoDA (2609.14896)](https://arxiv.org/abs/2609.14896) `[已读]` — 编号 Mode Token + 质量门控群体多样性竞争（T2I 几乎空白）。
 * [DivPO: Diverse Preference Optimization (2501.18101)](https://openreview.net/pdf?id=XF9rcsXd1q) — 从高分池里专挑最不撞脸的当正样本。
 * [EliteReplay (2610.22290)](https://arxiv.org/html/2610.22290) — 维护“高分且互异”的精英回放池，持续回放防遗忘。
 
@@ -52,3 +52,4 @@ summary: 'T2I RL 后训练多样性（Diversity）的完整分类清单（共 15
 - [DRIFT / Beyond the Dirac Delta](./drift.md)
 - [ReNFT: Repairing Mode Collapse in Reward Post-Training](./renft.md)
 - [DDRL: Data-regularized Reinforcement Learning for Diffusion Models at Scale](./ddrl.md)
+- [Forty Shades of Blue / MoDA: Mode-Conditioned Diversity Alignment](./moda.md)
