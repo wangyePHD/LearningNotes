@@ -3,6 +3,7 @@ type: survey
 tags: ['LLM', 'RL', 'Fine-tuning', 'Reward Model', 'DPO', 'Distillation']
 status: done
 summary: '上半场把标准 RL 改造成 RLHF 的核心公式，下半场梳理了从 InstructGPT 到 2026 年 MOPD / Agent 的四代经典后训练配方'
+pageClass: book
 ---
 
 # 03 · Training Overview

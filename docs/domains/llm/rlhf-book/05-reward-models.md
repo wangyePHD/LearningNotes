@@ -3,6 +3,7 @@ type: survey
 tags: ['LLM', 'RL', 'Reward Model']
 status: reading
 summary: '把标准 RL 里“环境给分”的那个模块抠出来，换成一个从人类偏好数据里学出来的神经网络 $r_\theta(x, y)$。'
+pageClass: book
 ---
 
 # 05 · Reward Modeling

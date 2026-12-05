@@ -1,4 +1,4 @@
-# 🚨 RL Reward Hacking 与分布偏移
+# RL Reward Hacking 与分布偏移
 
 > **标签**：`Reward Hacking` `Distribution Shift` `Mode Collapse` `One-sided Veto` `Rollout Filtering` `Trust Region`
 

@@ -1,4 +1,4 @@
-# 🎲 AIGC 强化学习后训练 (RL for AIGC)
+# AIGC 强化学习后训练 (RL for AIGC)
 
 > **标签**：`RL` `Reward System` `Rubric` `DiffusionNFT` `Reward Hacking` `Data Pipeline`
 

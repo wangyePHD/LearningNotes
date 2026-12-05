@@ -1,4 +1,4 @@
-# 🪞 OPSD 子专题：On-Policy 自蒸馏
+# OPSD 子专题：On-Policy 自蒸馏
 
 > **状态**：📋 目录已建，待补充篇目。
 >

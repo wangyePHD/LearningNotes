@@ -3,6 +3,7 @@ type: survey
 tags: ['LLM', 'RL', 'Fine-tuning', 'Reward Model', 'Reward Hacking', 'DPO']
 status: done
 summary: 'RLHF 其实极其年轻，今天 LLM 后训练流水线里很多看似“理所当然”的组件，其实最早是从玩 Atari 游戏和传统控制里借过来的'
+pageClass: book
 ---
 
 # 02 · A Tiny History of RLHF

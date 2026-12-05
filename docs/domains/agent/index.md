@@ -1,4 +1,4 @@
-# 🤖 智能体系统与工具编排 (Agent Systems)
+# 智能体系统与工具编排 (Agent Systems)
 
 本模块从**零框架、零云端 API** 的最小实现出发，把「智能体 (Agent)」还原为一个可机械审计的确定性系统：**循环 (Loop) + 状态 (State) + 闭集动作空间 (Closed Action Space) + 契约校验 (Contract Validation)**。
 

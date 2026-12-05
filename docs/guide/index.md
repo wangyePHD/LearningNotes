@@ -1,4 +1,4 @@
-# 📖 AlgoNotes 系统使用与协作指南
+# AlgoNotes 系统使用与协作指南
 
 > 本指南旨在帮助你及 AI 助手（Claude Code / DeepSeek / Codex）最高效地使用、检索、撰写和维护这套个人数字研习系统。
 

@@ -1,10 +1,11 @@
 ---
 layout: page
-title: 个人研习仪表盘
+title: 首页
+pageClass: home
 ---
 
 <script setup>
-import Dashboard from './.vitepress/components/Dashboard.vue'
+import HomeProfile from './.vitepress/components/HomeProfile.vue'
 </script>
 
-<Dashboard />
+<HomeProfile />

@@ -5,6 +5,7 @@ import { data as notes } from '../data/notes.data.ts'
 
 // 列出某个目录下的笔记（只含直接子文件；子专题由各自的索引页列出）。
 // groups 非空时按笔记的 group 字段分组，并按 groups 的顺序显示。
+// 排版参考 natolambert.com 的列表：链接 + 一句话 + 右侧日期，不做三列表格。
 const props = defineProps({
   folder: { type: String, required: true },
   groups: { type: Array, default: () => [] }
@@ -26,87 +27,102 @@ const sections = computed(() => {
     <p v-if="!items.length" class="note-list-empty">暂无笔记。</p>
     <template v-for="section in sections" :key="section.name">
       <h3 v-if="section.name">{{ section.name }}</h3>
-      <table v-if="section.items.length">
-        <thead>
-          <tr>
-            <th>篇目</th>
-            <th>主题 / 核心机制</th>
-            <th>状态</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="n in section.items" :key="n.url">
-            <td>
-              <a :href="withBase(n.url)"><strong>{{ n.title }}</strong></a>
-              <div v-if="n.models.length" class="note-list-models">{{ n.models.join(' · ') }}</div>
-            </td>
-            <td class="note-list-summary" :title="n.summary">{{ n.summary }}</td>
-            <td class="note-list-status">{{ n.statusLabel }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <ul v-if="section.items.length" class="note-rows">
+        <li v-for="n in section.items" :key="n.url">
+          <div class="row-head">
+            <a :href="withBase(n.url)" class="row-title">{{ n.title }}</a>
+            <span class="row-date">{{ n.date }}</span>
+          </div>
+          <p class="row-summary">{{ n.summary }}</p>
+          <p v-if="n.models.length || n.statusLabel" class="row-meta">
+            <span v-if="n.models.length">{{ n.models.join(' · ') }}</span>
+            <span v-if="n.statusLabel">{{ n.statusLabel }}</span>
+          </p>
+        </li>
+      </ul>
     </template>
   </div>
 </template>
 
 <style scoped>
 .note-list {
-  margin-top: 1.25rem;
+  margin-top: 1.5rem;
+  font-family: var(--editorial-sans);
 }
 
 .note-list :deep(h3) {
-  margin-top: 2.4rem;
-  font-size: 1rem;
+  margin-top: 2.6rem;
+  margin-bottom: 0.4rem;
+  font-family: var(--editorial-serif);
+  font-size: 1.1rem;
+  font-weight: 600;
 }
 
-.note-list :deep(table) {
-  margin-top: 1rem;
+.note-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.note-list :deep(th:first-child) {
-  width: 34%;
+.note-rows > li {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--vp-c-divider);
 }
 
-.note-list :deep(th:last-child) {
-  width: 76px;
+.row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
 }
 
-.note-list :deep(td) {
-  vertical-align: top;
-}
-
-.note-list :deep(a) {
+.row-title {
   color: var(--vp-c-text-1);
-  font-weight: 550;
-}
-
-.note-list :deep(a:hover) {
-  color: var(--vp-c-brand-1);
+  font-family: var(--editorial-serif);
+  font-size: 1.02rem;
+  font-weight: 600;
+  line-height: 1.5;
   text-decoration: none;
 }
 
-.note-list-summary {
-  display: -webkit-box;
-  overflow: hidden;
+.row-title:hover {
+  color: var(--vp-c-brand-1);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.row-date {
+  flex-shrink: 0;
+  color: var(--vp-c-text-3);
+  font-family: var(--vp-font-family-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.row-summary {
+  margin: 4px 0 0;
   color: var(--vp-c-text-2);
-  font-size: 0.82rem;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
+  font-size: 0.86rem;
+  line-height: 1.75;
 }
 
-.note-list-models {
-  margin-top: 6px;
+.row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 6px 0 0;
   color: var(--vp-c-text-3);
-  font-size: 0.68rem;
-}
-
-.note-list-status {
-  color: var(--vp-c-text-3);
-  font-size: 0.72rem;
-  white-space: nowrap;
+  font-size: 0.74rem;
 }
 
 .note-list-empty {
   color: var(--vp-c-text-3);
+}
+
+@media (max-width: 640px) {
+  .row-head {
+    flex-direction: column;
+    gap: 2px;
+  }
 }
 </style>

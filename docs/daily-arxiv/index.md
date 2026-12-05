@@ -1,4 +1,4 @@
-# 📥 每日 arXiv 速览 (Daily arXiv)
+# 每日 arXiv 速览 (Daily arXiv)
 
 > **标签**：`arXiv` `Daily Scan` `Triage`
 

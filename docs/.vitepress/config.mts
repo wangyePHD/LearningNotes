@@ -3,53 +3,53 @@ import { buildSidebar, collectNotes } from './lib/notes.mjs'
 
 // 板块结构：侧边栏的标题与概览页文字。笔记条目由 frontmatter 自动生成，这里不用手动登记。
 const sections = [
-  { dir: 'domains/video', title: '🎬 视频生成与理解', overview: '领域概览与路线图' },
+  { dir: 'domains/video', title: '视频生成与理解', overview: '领域概览与路线图' },
   {
     dir: 'domains/vision',
-    title: '🖼️ 图像与计算机视觉',
+    title: '图像与计算机视觉',
     overview: '领域概览与路线图',
     subgroups: {
-      'caption-efficiency': '📝 Caption 与效率专题',
-      'datasets': '🗂️ AIGC 数据集专题',
-      'image-rl-posttraining': '🖼️ 图像基模 RL 后训练',
+      'caption-efficiency': 'Caption 与效率专题',
+      'datasets': 'AIGC 数据集专题',
+      'image-rl-posttraining': '图像基模 RL 后训练',
     },
   },
   {
     dir: 'domains/llm',
-    title: '💬 语言模型与推理思考',
+    title: '语言模型与推理思考',
     overview: '领域概览与路线图',
     subgroups: {
       'rlhf-book': 'RLHF Book 精读',
     },
   },
-  { dir: 'domains/multimodal', title: '🎙️ 多模态与跨模态对齐', overview: '领域概览与路线图' },
+  { dir: 'domains/multimodal', title: '多模态与跨模态对齐', overview: '领域概览与路线图' },
   {
     dir: 'domains/rl-aigc',
-    title: '🎲 AIGC 强化学习后训练',
+    title: 'AIGC 强化学习后训练',
     overview: '专区概览与收录标准',
     subgroups: {
-      'preference-model': '🏅 偏好模型子专题',
-      'reward-hacking': '🚨 Reward Hacking 子专题',
-      'dpo': '🎯 DPO 子专题',
-      'opd': '🔁 OPD 子专题',
+      'preference-model': '偏好模型子专题',
+      'reward-hacking': 'Reward Hacking 子专题',
+      'dpo': 'DPO 子专题',
+      'opd': 'OPD 子专题',
     },
   },
-  { dir: 'domains/agent', title: '🤖 智能体系统与工具编排', overview: '领域概览与 12 课路线图' },
-  { dir: 'domains/rsi', title: '🔄 RSI：递归自我改进', overview: 'RSI 笔记专区' },
+  { dir: 'domains/agent', title: '智能体系统与工具编排', overview: '领域概览与 12 课路线图' },
+  { dir: 'domains/rsi', title: 'RSI：递归自我改进', overview: 'RSI 笔记专区' },
   {
     dir: 'domains/distillation',
-    title: '🔁 蒸馏专题：OPD / OPSD',
+    title: '蒸馏专题：OPD / OPSD',
     overview: '专题概览与收录标准',
     subgroups: {
-      'opsd': '🪞 OPSD：On-Policy 自蒸馏',
+      'opsd': 'OPSD：On-Policy 自蒸馏',
     },
   },
-  { dir: 'foundations', title: '📐 通用理论基石', overview: '基石模块概览' },
-  { dir: 'infra', title: '⚡ 算力与系统工程', overview: '工程基建概览' },
-  { dir: 'projects', title: '🚀 个人复现与落地项目', overview: '项目概览与看板' },
-  { dir: 'ideas', title: '💡 科研灵感空间', overview: '科研 Idea 灵感池' },
-  { dir: 'daily-arxiv', title: '📥 每日 arXiv 速览', overview: '每日速览索引与用法' },
-  { dir: 'reviews', title: '📅 研习复盘与时光机', overview: '周报时光机总览' },
+  { dir: 'foundations', title: '通用理论基石', overview: '基石模块概览' },
+  { dir: 'infra', title: '算力与系统工程', overview: '工程基建概览' },
+  { dir: 'projects', title: '个人复现与落地项目', overview: '项目概览与看板' },
+  { dir: 'ideas', title: '科研灵感空间', overview: '科研 Idea 灵感池' },
+  { dir: 'daily-arxiv', title: '每日 arXiv 速览', overview: '每日速览索引与用法' },
+  { dir: 'reviews', title: '研习复盘与时光机', overview: '周报时光机总览' },
 ]
 
 export default defineConfig({
@@ -98,47 +98,48 @@ export default defineConfig({
       }
     },
 
-    // 顶部导航栏（仪表盘通过左上角 logo 进入）
+    // 顶部导航栏（首页与仪表盘通过左上角 logo 进入）
     nav: [
       {
-        text: '📚 研究领域',
+        text: '研究领域',
         items: [
-          { text: '🎬 视频模型 (Video Intelligence)', link: '/domains/video/' },
-          { text: '🖼️ 图像与视觉 (CV & Image)', link: '/domains/vision/' },
-          { text: '💬 语言与推理 (LLM & Reasoning)', link: '/domains/llm/' },
-          { text: '🎙️ 多模态与语音 (Multimodal)', link: '/domains/multimodal/' },
-          { text: '🎲 AIGC 强化学习 (RL for AIGC)', link: '/domains/rl-aigc/' },
-          { text: '🔁 OPD 子专题', link: '/domains/rl-aigc/opd/' },
-          { text: '🤖 智能体与工具编排 (Agent Systems)', link: '/domains/agent/' },
-          { text: '🔄 RSI：递归自我改进', link: '/domains/rsi/' },
-          { text: '🔁 蒸馏专题 (OPD / OPSD)', link: '/domains/distillation/' }
+          { text: '视频模型 (Video Intelligence)', link: '/domains/video/' },
+          { text: '图像与视觉 (CV & Image)', link: '/domains/vision/' },
+          { text: '语言与推理 (LLM & Reasoning)', link: '/domains/llm/' },
+          { text: '多模态与语音 (Multimodal)', link: '/domains/multimodal/' },
+          { text: 'AIGC 强化学习 (RL for AIGC)', link: '/domains/rl-aigc/' },
+          { text: 'OPD 子专题', link: '/domains/rl-aigc/opd/' },
+          { text: '智能体与工具编排 (Agent Systems)', link: '/domains/agent/' },
+          { text: 'RSI：递归自我改进', link: '/domains/rsi/' },
+          { text: '蒸馏专题 (OPD / OPSD)', link: '/domains/distillation/' }
         ]
       },
       {
-        text: '🧱 基石与工程',
+        text: '基石与工程',
         items: [
-          { text: '📐 通用基石', link: '/foundations/' },
-          { text: '⚡ 算力与工程', link: '/infra/' }
+          { text: '通用基石', link: '/foundations/' },
+          { text: '算力与工程', link: '/infra/' }
         ]
       },
       {
-        text: '🗓️ 日志',
+        text: '日志',
         items: [
-          { text: '📥 每日 arXiv', link: '/daily-arxiv/' },
-          { text: '📅 研习复盘', link: '/reviews/' },
-          { text: '🧪 研习白板', link: '/whiteboard/' }
+          { text: '每日 arXiv', link: '/daily-arxiv/' },
+          { text: '研习复盘', link: '/reviews/' },
+          { text: '研习白板', link: '/whiteboard/' }
         ]
       },
       {
-        text: '💡 灵感与项目',
+        text: '灵感与项目',
         items: [
           { text: '想学清单', link: '/want-to-learn/', activeMatch: '^/want-to-learn/' },
-          { text: '💡 Idea 池', link: '/ideas/' },
-          { text: '🚀 实战项目', link: '/projects/' }
+          { text: 'Idea 池', link: '/ideas/' },
+          { text: '实战项目', link: '/projects/' }
         ]
       },
-      { text: '🏷️ 知识标签', link: '/tags/' },
-      { text: '📖 使用指南', link: '/guide/' }
+      { text: '知识标签', link: '/tags/' },
+      { text: '使用指南', link: '/guide/' },
+      { text: '仪表盘', link: '/dashboard/' }
     ],
 
     socialLinks: [

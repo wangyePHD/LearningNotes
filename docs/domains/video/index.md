@@ -1,4 +1,4 @@
-# 🎬 视频模型 (Video Intelligence)
+# 视频模型 (Video Intelligence)
 
 本模块聚焦视频生成、时空建模、视频基础模型与多模态视频理解。
 

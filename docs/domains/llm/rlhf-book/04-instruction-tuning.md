@@ -2,6 +2,7 @@
 type: survey
 tags: ['LLM', 'Fine-tuning']
 summary: 'SFT 的损失函数与预训练完全一致（自回归下一词交叉熵），真正决定效果与后续成败的，是用 Chat Template 建立不可伪造的多角色状态机契约、回复侧的数据质量，以及掩码、Batch Size 与学习率联动三类工程细节。'
+pageClass: book
 ---
 
 # 04 · 指令微调（Instruction Fine-Tuning）学习笔记

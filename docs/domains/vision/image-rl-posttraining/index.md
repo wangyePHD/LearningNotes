@@ -1,4 +1,4 @@
-# 🖼️ 图像基模 RL 后训练 (2026)
+# 图像基模 RL 后训练 (2026)
 
 > **标签**：`Vision` `RL` `GRPO` `DPO` `DiffusionNFT`
 

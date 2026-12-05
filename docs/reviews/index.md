@@ -1,4 +1,4 @@
-# 📅 研习复盘与周报时光机 (Review & Synthesis)
+# 研习复盘与周报时光机 (Review & Synthesis)
 
 > 本模块用于沉淀每周或特定周期的**高维学术复盘**。由 AI Agent（Claude Code / DeepSeek 等）自动扫描当前周期更新的笔记、提取核心公式与实验结论，把分散的知识点串联为真正的学术综述。
 

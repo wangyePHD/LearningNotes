@@ -3,6 +3,7 @@ type: survey
 tags: ['LLM', 'RL', 'Fine-tuning', 'Reward Model', 'DPO']
 status: reading
 summary: 'RLHF 就是把这种模糊偏好变成优化信号。'
+pageClass: book
 ---
 
 # 01 · Introduction

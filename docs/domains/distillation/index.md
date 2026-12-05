@@ -1,4 +1,4 @@
-# 🔁 蒸馏专题：OPD / OPSD
+# 蒸馏专题：OPD / OPSD
 
 > **定位**：本专题只研究一类训练信号——**在 student 自己 roll out 出来的轨迹上，用 teacher 的分数做监督**。按 teacher 的来源分成两条主线：OPD（On-Policy Distillation，teacher 是独立的外部强模型）与 OPSD（On-Policy Self-Distillation，teacher 与 student 同源，靠不同上下文 / 不同视角自我监督）。
 

@@ -1,4 +1,4 @@
-# 🏅 偏好模型 (Preference Model)
+# 偏好模型 (Preference Model)
 
 > **标签**：`Preference Model` `Reasoning Reward` `BRADLEY-TERRY` `Pointwise` `Pairwise` `SFT Distillation`
 
