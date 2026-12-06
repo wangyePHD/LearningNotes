@@ -3,6 +3,7 @@ type: method
 tags: ['Attention', 'Math Derivation']
 status: done
 summary: '从随机变量独立同分布统计期望与方差出发，严格证明为什么必须除以 sqrt(d_k) 以抵御 Softmax 梯度饱和。'
+related: ['/foundations/linear-attention-capacity', '/domains/video/spatio-temporal-attention']
 ---
 
 # Transformer 缩放点积注意力数学推导

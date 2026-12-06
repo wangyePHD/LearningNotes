@@ -3,6 +3,7 @@ type: paper
 tags: ['Unified Model', 'DiT', 'Flow Matching', 'RL', 'GRPO', 'Data-centric']
 status: reading
 summary: 'Qwen3-VL 作条件编码器 + MMDiT 联合建模 T2I 与指令编辑。Data 五小节：Capability-driven data taxonomy（Fig.5）、四类 task-specific Caption、六阶段数据 curriculum（Fig.6 Sankey，S1 八过滤器按先便宜后昂贵排序）、Error-attribution Flywheel（Fig.7 三轨：Pre-training / RL / PE，PE Track 不需重训模型）。Prompt Enhancer（§3.3）：从精细标注反向随机退化造真实短 prompt，退化逆过程即 CoT，训练 (短 prompt, CoT, 精细标注) 三元组；SFT 后用 GRPO 对齐下游成图质量（冻结生成器）；Editing 侧改用 MLLM summarize 以保 Instruction Preservation。Training（§4.1）：700K→250K→10K 三段，Resolution ↑ / T2I:TI2I 9:1→7:3 / LR 1e-4→2e-5→1e-5。RLHF（§4.2）：T2I 三 reward（美学/图文对齐/人像）+ Editing 两 reward（指令遵循/视觉一致性），先 scale calibration 再动态权重；Hybrid CFG 只省 policy update 的 backward，不省 rollout 的两次 forward。全篇零 ablation，阈值与比例均未公开，给的是设计原则而非可复现 recipe。'
+group: '基模精读'
 ---
 
 # 千问 Qwen-Image-2.0 技术报告精读（统一生成 + 指令编辑 + Flywheel）
@@ -2180,7 +2181,7 @@ $$
 }
 $$
 
-<mark class="hl-key">**这与 [DeepGen §3.3.1](./deepgen.md) 的结论完全一致**</mark>——<mark class="hl-trick">**那里给出了实证：Preference / OCR / CLIP similarity 三者数值范围与方差可以差好几个数量级，未做 per-reward 归一化时高方差 reward 会 dominate policy updates；去掉 reward-wise normalization 后 UniGenBench (Text) 掉 2.88 分，远超 GenEval / DPGBench 的 0.01–0.02**</mark>。
+<mark class="hl-key">**这与 [DeepGen §3.3.1](../multimodal/deepgen.md) 的结论完全一致**</mark>——<mark class="hl-trick">**那里给出了实证：Preference / OCR / CLIP similarity 三者数值范围与方差可以差好几个数量级，未做 per-reward 归一化时高方差 reward 会 dominate policy updates；去掉 reward-wise normalization 后 UniGenBench (Text) 掉 2.88 分，远超 GenEval / DPGBench 的 0.01–0.02**</mark>。
 
 <mark class="hl-key">**证据等级要分开标注**</mark>：<mark class="hl-trick">**「必须做 per-reward 归一化」在 DeepGen 侧是 〔A〕（有消融），在 Qwen 这篇技术报告里只是 〔B〕（只有一句陈述，无任何数据）**</mark>。<mark class="hl-trick">**不要因为 Qwen 也这么说就把它当成 A 级证据。**</mark>
 
@@ -2393,7 +2394,7 @@ $$
 | 工作 | 做法 | 证据 |
 | :--- | :--- | :--- |
 | <mark class="hl-trick">[Mage-Flow §4.2⑤](./mage-flow.md)</mark> | <mark class="hl-trick">**两阶段显式配比**</mark> $P_{\rm aes}:P_{\rm text}:P_{\rm sem}$ 从 $1:1:1 \to 2{:}4{:}1$，通过提高 OCR 权重强化文字能力 | <mark class="hl-trick">**手工设计的固定 schedule**</mark> |
-| <mark class="hl-trick">[DeepGen](./deepgen.md)</mark> | <mark class="hl-key">**按 task type 动态切换 reward 配方**</mark>：text rendering 把权重压到 OCR 上，general T2I 完全不挂 OCR | <mark class="hl-trick">**按任务分派，非训练中动态**</mark> |
+| <mark class="hl-trick">[DeepGen](../multimodal/deepgen.md)</mark> | <mark class="hl-key">**按 task type 动态切换 reward 配方**</mark>：text rendering 把权重压到 OCR 上，general T2I 完全不挂 OCR | <mark class="hl-trick">**按任务分派，非训练中动态**</mark> |
 | <mark class="hl-key">**Qwen-Image-2.0**</mark> | <mark class="hl-key">**训练过程中动态调整**</mark> $p(\text{prompt})$ 与 $w_{\rm reward}$ | <mark class="hl-trick">**只有一句陈述，无 schedule、无数据**</mark> |
 
 <mark class="hl-trick">**三者是同一趋势的三个刻度**</mark>：<mark class="hl-key">**都在往「reward 组合应该随能力缺口变化」这个方向走，Qwen 做得最动态但也最不透明。**</mark>

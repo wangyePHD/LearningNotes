@@ -4,6 +4,8 @@ tags: ['Distillation', 'Diffusion', 'Image Editing', 'Unified Model', 'Flow Matc
 status: reading
 summary: 'NLD-Uni 编辑侧 OPD 的代码级拆解：学生先出图，老师在学生结果上做 SDEdit（σ=0.9）精修，精修图当 GT 用普通 SFT loss 训一步；学生结果只当精修起点、不进 loss，论文承认这不是传统意义上的 on-policy。'
 models: ['NLD-Uni', 'Qwen-Image-Edit-2511', 'Qwen-Image', 'SD3.5-M', 'Qwen-Image-2.1']
+group: '方法与变体'
+related: ['/domains/rl-aigc/opd/nld-uni', '/domains/rl-aigc/opd/aigc-opd-opsd-survey']
 ---
 
 # NLD-Uni 图像编辑 OPD 笔记

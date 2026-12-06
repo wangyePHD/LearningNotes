@@ -3,6 +3,7 @@ type: survey
 tags: ['LLM', 'Reasoning', 'Fine-tuning', 'RL', 'DPO']
 status: reading
 summary: '按这四个层级，每一级挑了 2~3 篇最经典、最值得精读的代表作，方便你后续按图索骥：'
+group: '推理与强化学习'
 ---
 
 # RFT 拓展阅读：Rejection Sampling 的四个层级

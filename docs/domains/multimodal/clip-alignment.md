@@ -3,6 +3,7 @@ type: method
 tags: ['Multimodal', 'Contrastive Learning']
 status: done
 summary: '双塔视觉与语言对齐机制，严格推导对称式交叉熵 (InfoNCE) 损失函数及超球面余弦相似度几何意义。'
+related: ['/domains/multimodal/deepgen', '/foundations/transformer-attention']
 ---
 
 # CLIP 跨模态对比表征学习数学解析

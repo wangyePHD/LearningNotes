@@ -3,6 +3,7 @@ type: survey
 tags: ['T2I', 'RL', 'Fine-tuning', 'Reward Model', 'DPO', 'Distillation']
 status: ongoing
 summary: '本清单在原 115 篇文献的基础上完成结构重构与缺口补全，共收录 131 篇具体工作（外加 3 篇大综述 与 3 个持续追踪仓库），按 6 大正交问题支柱 + 1 个横切理论诊断层 重新归类并统一连续编号（`#1`–`#131`）。'
+group: '阅读主线与总览'
 ---
 
 # T2I 后训练（Post-Training）全栈文献调研清单（2023.03–2026.12 · 修正重构版）
@@ -278,5 +279,5 @@ summary: '本清单在原 115 篇文献的基础上完成结构重构与缺口�
 - [#93 DiffusionOPD](./opd/diffusionopd.md)
 - [#95 Centered Reward Distillation](./reward-hacking/crd-centered-reward-distillation.md)
 - [#110 Z-Image](../vision/z-image.md)
-- [#112 DeepGen 1.0](../vision/deepgen.md)
+- [#112 DeepGen 1.0](../multimodal/deepgen.md)
 - [#131 What Does RL Post-Training Teach Text-to-Image Models?](./reward-hacking/what-does-rl-teach-t2i.md)

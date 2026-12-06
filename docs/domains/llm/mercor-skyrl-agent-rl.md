@@ -3,6 +3,7 @@ type: playbook
 tags: ['LLM', 'Agent', 'RL', 'Fine-tuning', 'Infra']
 status: draft
 summary: '近 400B 参数量 MoE 模型 + 真实多轮 Agent 环境 + 开源 RL 框架（SkyRL）'
+group: '智能体 RL'
 ---
 
 # Training frontier knowledge work agents: A 397B RL training guide with SkyRL

@@ -4,6 +4,7 @@ tags: ['Distillation', 'Image Editing', 'Video Gen', 'T2I']
 status: done
 summary: '2026 年，OPD/OPSD 已经从视频少步蒸馏，发展成图像和视频的后训练工具；最值得关注的是多专家能力合并和特权条件自蒸馏，不只是生成加速。'
 models: ['Any-OPD', 'D-OPSD', 'MT-OPSD', 'OPSD-V', 'Flow-OPD', 'DiffusionOPD']
+group: '综述与总览'
 ---
 
 # AIGC 图像与视频生成、编辑中的 OPD / OPSD 进展

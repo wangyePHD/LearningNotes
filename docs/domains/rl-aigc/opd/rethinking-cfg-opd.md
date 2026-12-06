@@ -4,6 +4,8 @@ tags: ['Distillation', 'Diffusion', 'Flow Matching', 'T2I', 'Video Gen', 'Contro
 status: reading
 summary: '作者提出 PDM：分开对齐正分支和 CFG 方向。'
 models: ['SD3.5-M', 'FLUX.2-klein-4B', 'Wan2.1-VACE-1.3B']
+group: '方法与变体'
+related: ['/domains/rl-aigc/opd/aigc-opd-opsd-survey', '/domains/rl-aigc/reward-hacking/forward-rl-anti-collapse-overview']
 ---
 
 # 论文笔记：Rethinking CFG in On-Policy Diffusion Distillation

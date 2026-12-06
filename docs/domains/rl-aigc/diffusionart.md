@@ -4,6 +4,7 @@ tags: ['Diffusion', 'Flow Matching', 'RL', 'DiffusionNFT', 'Reward Model', 'Fine
 status: done
 summary: '生成4张 → 打分算方向 → 每张取4个时刻修正速度 → 分两组，各更新一次模型。'
 models: ['DiffusionART', 'SD3.5-M', 'FLUX.1-dev', 'HunyuanVideo-13B', 'Wan2.1-I2V-14B']
+group: '前向无似然优化'
 ---
 
 # DiffusionART：先从一组结果找到改进方向，再修正生成过程

@@ -4,6 +4,8 @@ tags: ['LLM', 'Agent', 'Attention', 'Infra', 'Efficiency', 'RL', 'Distillation',
 status: reading
 summary: '在算力与显存受限的异构硬件上，通过模型—系统—硬件协同设计与先分后合的 RL，继续把开源模型的智能边界往上推。'
 models: ['MiniMax-M4']
+group: '模型与架构'
+related: ['/domains/llm/mercor-skyrl-agent-rl', '/domains/llm/looped-llm-survey', '/infra/vllm-paged-attention']
 ---
 
 # MiniMax-M4 技术报告精读：在算力约束下继续扩展智能

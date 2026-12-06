@@ -3,6 +3,7 @@ type: paper
 tags: ['Diffusion', 'Caption']
 status: done
 summary: '合成描述 caption 治 prompt following，混合比例越高越好；范式演进指向 SeFi 笔记 §2.1 的三原则原文级展开。'
+related: ['/domains/vision/caption-efficiency/lens-efficiency-2026', '/domains/vision/image-rl-posttraining/sefi-image-rl']
 ---
 
 # 用更好的 Caption 改进图像生成：DALL-E 3 的 Recaption 范式

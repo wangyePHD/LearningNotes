@@ -3,6 +3,7 @@ type: paper
 tags: ['T2I', 'RL', 'GRPO', 'Reward Hacking']
 status: done
 summary: '同等画质下语义多样性提升 13%–18%，且全训练过程不会中途早崩。'
+group: '多样性与塌缩防御'
 ---
 
 # DiverseGRPO: Mitigating Mode Collapse in Image Generation via Diversity-Aware GRPO

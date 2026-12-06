@@ -4,6 +4,7 @@ tags: ['LLM', 'RL', 'Fine-tuning', 'Distillation']
 status: reading
 summary: 'Reflect on the science of post-training'
 aside: false
+group: '后训练方法与评测'
 ---
 
 # Pushing Frontiers in Open Language Model Post-Training

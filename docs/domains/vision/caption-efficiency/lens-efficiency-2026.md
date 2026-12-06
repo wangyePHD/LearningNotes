@@ -3,6 +3,7 @@ type: paper
 tags: ['Diffusion', 'Efficiency', 'Caption']
 status: done
 summary: '效率三因素：模型大小、每 batch 数据信息密度、收敛速度；GPT-4.1 长 caption 平均 109 词，约 Z-Image 19.3% 算力。'
+related: ['/domains/vision/caption-efficiency/dalle3-recaption', '/domains/vision/image-rl-posttraining/sefi-image-rl']
 ---
 
 # Lens：训练效率重思考与 3.8B 小模型的越级 (Lens Efficiency)

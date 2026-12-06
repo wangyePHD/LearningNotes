@@ -4,6 +4,8 @@ tags: ['LLM', 'Reasoning']
 status: reading
 summary: '在模型参数量基本不变的情况下，如何有效地将额外的计算量转化为推理能力？'
 models: ['LoopRes']
+group: '模型与架构'
+related: ['/domains/llm/looped-llm-survey', '/domains/llm/deepseek-r1-reasoning']
 ---
 
 <script setup>

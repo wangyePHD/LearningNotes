@@ -4,6 +4,7 @@ tags: ['Diffusion', 'Distillation', 'Flow Matching', 'T2I', 'Fine-tuning']
 status: reading
 summary: '把多个能力装进一个模型里面'
 models: ['DiffusionOPD', 'SD3.5-Medium']
+group: '代码精读'
 ---
 
 # DiffusionOPD：沿核心代码读懂多教师能力融合

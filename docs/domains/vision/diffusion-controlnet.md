@@ -2,6 +2,8 @@
 type: method
 tags: ['Diffusion', 'Controllability']
 summary: 'ControlNet 解决的核心问题是：如何在引入强空间先验（如 Canny 边缘、OpenPose 姿态、Depth 图）的同时，不破坏预训练文生图大模型的生成能力？'
+group: '可控生成与训练方法'
+related: ['/domains/vision/training-playbook', '/foundations/flow-matching-derivation']
 ---
 
 # ControlNet 空间结构可控生成原理解析

@@ -12,6 +12,7 @@ const sections = [
       'caption-efficiency': 'Caption 与效率专题',
       'datasets': 'AIGC 数据集专题',
       'image-rl-posttraining': '图像基模 RL 后训练',
+      'pixel-dit': 'PixelDiT 像素空间扩散',
     },
   },
   {
@@ -41,6 +42,7 @@ const sections = [
     title: '蒸馏专题：OPD / OPSD',
     overview: '专题概览与收录标准',
     subgroups: {
+      'opd': 'OPD：跨范式 On-Policy 蒸馏',
       'opsd': 'OPSD：On-Policy 自蒸馏',
     },
   },

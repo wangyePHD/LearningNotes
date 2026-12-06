@@ -3,6 +3,7 @@ type: paper
 tags: ['LLM', 'T2I', 'RL', 'GRPO', 'Reward Hacking']
 status: done
 summary: 'MoDA 不改模型架构，只在输入前挂 6 个抽象编号角色前缀（`You are role 1..6.`），把单个共享模型虚拟成 6 个互相竞争的角色，各自占领一块互不重叠的高分领地。'
+group: '多样性与塌缩防御'
 ---
 
 # Forty Shades of Blue / MoDA: Mode-Conditioned Diversity Alignment

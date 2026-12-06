@@ -3,6 +3,8 @@ type: survey
 tags: ['LLM', 'RL', 'Fine-tuning', 'DPO', 'GRPO', 'Distillation', 'Infra']
 status: reading
 summary: '先建全景 → 啃透算法防崩 → 吃透 2026 在线蒸馏 → 落地工程基建'
+group: '后训练方法与评测'
+related: ['/domains/llm/nathan-lambert-cornell-post-training', '/domains/llm/rlhf-book/03-training-overview', '/domains/llm/mercor-skyrl-agent-rl']
 ---
 
 # 大语言模型工业界后训练技术方案

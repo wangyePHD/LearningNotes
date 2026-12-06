@@ -3,6 +3,7 @@ type: method
 tags: ['Diffusion', 'Flow Matching', 'RL', 'DiffusionNFT', 'Reward Model', 'Efficiency']
 summary: '砍掉 `u_t` 和 `model_ema` 后，没有随机噪声稀释梯度，也没有 EMA 策略滞后，单步有效更新量极大，非常适合快速验证 Reward 和拉升全局指标（美学、光影、真实感、结构良率）。'
 models: ['DiffusionNFT', 'DiffusionART']
+group: '前向无似然优化'
 ---
 
 # DiffusionNFT 与 DiffusionART 对比

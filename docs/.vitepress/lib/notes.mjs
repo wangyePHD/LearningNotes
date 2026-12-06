@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, join, relative, resolve, sep } from 'node:path'
 import { execSync } from 'node:child_process'
 import { TAG_VOCAB, TYPE_LABEL, STATUS_LABEL } from './tags.mjs'
+import { GROUP_ORDER } from './groups.mjs'
 
 // VitePress 从仓库根目录启动（npm run dev / build），所以以 cwd 为基准找 docs/。
 export const DOCS_ROOT = resolve(process.cwd(), 'docs')
@@ -156,7 +157,7 @@ export function collectNotes() {
       file: rel,
       url: `/${rel.replace(/\.md$/, '')}`,
       dir,
-      title: firstHeading(body),
+      title: data.title ?? firstHeading(body),
       type: data.type,
       tags: data.tags,
       status: data.status ?? '',
@@ -164,9 +165,17 @@ export function collectNotes() {
       summary: plainText(data.summary),
       models: Array.isArray(data.models) ? data.models : [],
       group: data.group ?? '',
+      related: Array.isArray(data.related) ? data.related : [],
       date: dates.get(`docs/${rel}`) ?? statDate(file),
       ...domainOf(dir),
     })
+  }
+  // related 必须指向真实存在的笔记，避免相关笔记区出现死链。
+  const urls = new Set(notes.map(n => n.url))
+  for (const n of notes) {
+    for (const target of n.related) {
+      if (!urls.has(target)) errors.push(`${n.file}：related 指向不存在的笔记 ${target}`)
+    }
   }
   if (errors.length) {
     throw new Error(`笔记 frontmatter 有误：\n  ${errors.join('\n  ')}`)
@@ -174,21 +183,41 @@ export function collectNotes() {
   return notes.sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title, 'zh-CN'))
 }
 
-// 侧边栏：每个板块 = 概览页 + 该目录下的笔记；subgroups 是子专题（各自有索引页）。
+// 侧边栏三层结构：板块 → 主题分组 → 笔记。
+// 板块内的笔记按 frontmatter 的 group 归入主题分组，顺序取自 GROUP_ORDER；
+// 没写 group 的笔记直接排在板块概览之后。subgroups 是子专题（各自有索引页），
+// 默认收起，只在当前页落在其中时由 VitePress 自动展开，避免长板块侧边栏过长。
 export function buildSidebar(sections, notes) {
   const byDate = (a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title, 'zh-CN')
   const toItem = n => ({ text: n.title, link: n.url })
+
+  const withGroups = (list, dir) => {
+    const order = [...new Set([...(GROUP_ORDER[dir] ?? []), ...list.map(n => n.group).filter(Boolean)])]
+    const ungrouped = list.filter(n => !n.group).sort(byDate).map(toItem)
+    const groups = order
+      .map(name => ({
+        text: name,
+        collapsed: false,
+        items: list.filter(n => n.group === name).sort(byDate).map(toItem),
+      }))
+      .filter(group => group.items.length)
+    return [...ungrouped, ...groups]
+  }
+
   const sidebar = {}
   for (const sec of sections) {
-    const direct = notes.filter(n => n.dir === sec.dir).sort(byDate)
+    const direct = notes.filter(n => n.dir === sec.dir)
     const groups = [
-      { text: sec.title, items: [{ text: sec.overview, link: `/${sec.dir}/` }, ...direct.map(toItem)] },
+      { text: sec.title, items: [{ text: sec.overview, link: `/${sec.dir}/` }, ...withGroups(direct, sec.dir)] },
     ]
-    for (const [sub, text] of Object.entries(sec.subgroups ?? {})) {
-      const subNotes = notes.filter(n => n.dir === `${sec.dir}/${sub}`).sort(byDate)
+    for (const [sub, conf] of Object.entries(sec.subgroups ?? {})) {
+      const text = typeof conf === 'string' ? conf : conf.text
+      const dir = `${sec.dir}/${sub}`
+      const subNotes = notes.filter(n => n.dir === dir)
       groups.push({
         text,
-        items: [{ text: '专题概览', link: `/${sec.dir}/${sub}/` }, ...subNotes.map(toItem)],
+        collapsed: true,
+        items: [{ text: '专题概览', link: `/${dir}/` }, ...withGroups(subNotes, dir)],
       })
     }
     sidebar[`/${sec.dir}/`] = groups

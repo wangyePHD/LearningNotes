@@ -3,6 +3,7 @@ type: paper
 tags: ['T2I', 'RL', 'DiffusionNFT', 'Reward Hacking']
 status: done
 summary: '只花 50 步原地修复，修完后走完全标准的单模型前向推理。'
+group: '多样性与塌缩防御'
 ---
 
 # ReNFT: Repairing Mode Collapse in Reward Post-Training via Internal Probability-Mass Recalibration

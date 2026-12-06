@@ -12,6 +12,7 @@ export interface NoteEntry {
   summary: string
   models: string[]
   group: string
+  related: string[]
   date: string
   domain: string
   domainClass: string

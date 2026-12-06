@@ -4,6 +4,8 @@ tags: ['Distillation', 'Flow Matching', 'T2I', 'Fine-tuning']
 status: done
 summary: '每一步只更新公共 Attention LoRA，以及当前选中模式的 FFN 适配器；底座和未选中的适配器不接收梯度。'
 models: ['Poly-OPD', 'SD3.5-Medium', 'FLUX.1-dev', 'Z-Image']
+group: '方法与变体'
+related: ['/domains/rl-aigc/opd/diffusionopd', '/domains/rl-aigc/opd/aigc-opd-opsd-survey']
 ---
 
 # Poly-OPD：不同老师通过图片教同一个学生，能力按模式切换

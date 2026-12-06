@@ -3,6 +3,7 @@ type: paper
 tags: ['T2I', 'RL', 'Flow Matching', 'Fine-tuning', 'Reward Hacking']
 status: done
 summary: '抛弃传统反向 KL（不用常驻参考模型 $\pi_{\text{ref}}$），直接把在线 RL 损失 + 高质量离线数据的扩散/流匹配监督损失混在一起训（$\mathcal{L}_{\text{RL}} + \lambda\,\mathcal{L}_{\text{FM}}$），数学上等价于用前向 KL（Forward KL）把策略锚定在真实数据分布上。'
+group: '多样性与塌缩防御'
 ---
 
 # DDRL: Data-regularized Reinforcement Learning for Diffusion Models at Scale

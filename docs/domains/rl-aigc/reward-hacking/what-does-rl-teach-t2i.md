@@ -2,6 +2,7 @@
 type: paper
 tags: ['T2I', 'RL', 'GRPO', 'Benchmark']
 summary: '小步数只稳手气，训够了才长本事'
+group: '机理诊断'
 ---
 
 # What Does RL Post-Training Teach Text-to-Image Models?

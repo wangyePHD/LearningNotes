@@ -3,6 +3,7 @@ type: survey
 tags: ['T2I', 'RL', 'Fine-tuning', 'Reward Hacking']
 status: ongoing
 summary: 'T2I RL 后训练多样性（Diversity）的完整分类清单（共 15 篇 T2I 本体 + 4 篇 LLM 跨领域高价值借鉴）'
+group: '阅读主线与总览'
 ---
 
 # T2I RL 后训练多样性下降：机理、诊断与解决方案

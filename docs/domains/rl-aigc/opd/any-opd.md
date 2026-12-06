@@ -4,6 +4,8 @@ tags: ['Distillation', 'Flow Matching', 'T2I']
 status: reading
 summary: 'OPD 就是两个流程加一次比较：学生先画一张图；老师把这张图修一遍；学生再从自己中途走到的状态 `z_j` 重新画一次，并朝老师修好的样子靠。'
 models: ['Any-OPD', 'SD3.5-Medium', 'FLUX.1-dev']
+group: '代码精读'
+related: ['/domains/rl-aigc/opd/aigc-opd-opsd-survey', '/domains/rl-aigc/opd/diffusionopd']
 ---
 
 # Any-OPD：核心代码与讲解

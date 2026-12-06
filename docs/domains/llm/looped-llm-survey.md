@@ -3,6 +3,8 @@ type: survey
 tags: ['LLM', 'Reasoning']
 summary: '在不增加参数量的前提下，通过共享 Transformer 层反复迭代来换取更深的推理计算，是近年来大模型突破“参数规模瓶颈”的重要方向。'
 aside: false
+group: '模型与架构'
+related: ['/domains/llm/loopres', '/domains/llm/minimax-m4-technical-report']
 ---
 
 <script setup>

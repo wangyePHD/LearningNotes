@@ -2,6 +2,8 @@
 type: paper
 tags: ['Diffusion', 'DiT']
 summary: '这一部分我们要理解三个问题：MOSS-Image 的模型结构是什么？文本和图像信息如何在 DiT 中交互？模型如何通过扩散过程生成图像？'
+group: '基模精读'
+related: ['/domains/vision/mage-flow', '/domains/vision/native-resolution-training']
 ---
 
 # Part 1：MOSS-Image 模型整体架构

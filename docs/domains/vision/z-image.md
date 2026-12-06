@@ -3,6 +3,7 @@ type: paper
 tags: ['Diffusion', 'DiT', 'Flow Matching', 'Distillation', 'RL']
 status: reading
 summary: 'S3-DiT 6.15B 单流主干（30 层/3840 hidden，Qwen3-4B+Flux VAE）+ 数据四模块闭环；SFT 三件套、D-DMD 解耦 CA/DM、DMDR、DPO(客观)+GRPO(复合奖励)；全流程 314K H800·h≈$628K，Turbo 8 NFE。'
+group: '基模精读'
 ---
 
 # 单流扩散基模 Z-Image (S3-DiT + 全链路后训练)

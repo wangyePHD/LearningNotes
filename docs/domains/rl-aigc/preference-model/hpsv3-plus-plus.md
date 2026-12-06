@@ -3,6 +3,7 @@ type: paper
 tags: ['Reward Model', 'RL', 'T2I']
 status: reading
 summary: '让奖励模型跨「模型能力 × RL 迭代」校准（Part 1）'
+related: ['/domains/rl-aigc/preference-model/rational-rewards', '/domains/rl-aigc/arena-preference-rubric-reward']
 ---
 
 # HPSv3++：让奖励模型跨「模型能力 × RL 迭代」校准（Part 1）

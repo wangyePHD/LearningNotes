@@ -4,6 +4,7 @@ tags: ['Distillation', 'Flow Matching', 'T2I', 'GRPO', 'Fine-tuning']
 status: done
 summary: 'Flow-OPD reformulates multi-task alignment via dense supervision on self-generated trajectories.'
 models: ['Flow-OPD', 'SD3.5-Medium', 'Flow-GRPO']
+group: '代码精读'
 ---
 
 # Flow-OPD：沿 GKD 核心代码理解任务蒸馏与参考约束

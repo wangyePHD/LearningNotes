@@ -3,6 +3,7 @@ type: project
 tags: ['Diffusion', 'Flow Matching', 'RL', 'Reward Model', 'Reward Hacking', 'Benchmark', 'Fine-tuning']
 status: ongoing
 summary: 'SeFi-Image-5B 采用 ART + GARDO 后训练消融实验与最终选型（exp54_ckpt20）三指标、QIB 与 Diversity 评测汇总。'
+related: ['/domains/vision/image-rl-posttraining/sefi-image-rl', '/domains/vision/image-rl-posttraining/rl-comparison-2026', '/domains/rl-aigc/diffusionart']
 ---
 
 # SeFi-Image-5B ART 后训练实验与评测汇总（exp44–exp55）

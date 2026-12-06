@@ -4,6 +4,7 @@ tags: ['Distillation', 'Flow Matching', 'T2I', 'Image Editing']
 status: done
 summary: '每次选一个老师，在学生自己的生成过程中，挑一个接近成图的时刻，学习老师的去噪方向。'
 models: ['DanceOPD', 'Z-Image', 'SD3.5-Medium']
+group: '方法与变体'
 ---
 
 # DanceOPD：在学生自己走到的状态上，向一个老师学习去噪方向

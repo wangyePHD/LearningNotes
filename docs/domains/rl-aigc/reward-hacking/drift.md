@@ -3,6 +3,7 @@ type: paper
 tags: ['T2I', 'RL', 'GRPO', 'Reward Hacking']
 status: done
 summary: '针对 RL 训完后分布缩成“一根针（Dirac Delta，换多种子画同一张图）”的问题，从采样选图、Prompt 退火加噪、步级势能塑形三端同时下手。'
+group: '多样性与塌缩防御'
 ---
 
 # DRIFT / Beyond the Dirac Delta: Mitigating Diversity Collapse in Reinforcement Fine-Tuning for Image Generation

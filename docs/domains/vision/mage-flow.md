@@ -3,6 +3,7 @@ type: paper
 tags: ['Diffusion', 'DiT', 'Flow Matching', 'VAE', 'RL', 'DiffusionNFT', 'Distillation', 'Efficiency']
 status: draft
 summary: '微软 4B 原生分辨率基模，tokenizer–backbone–系统三层协同：Mage-VAE（one-step diffusion 编解码 + anchor-latent KL，tokenization 成本降 >10×）+ Native-Resolution MMDiT（variable-length packing + per-sample 2D RoPE）+ 栈级 CUDA 融合（MFU 13.88%→29.28%，2.48×）。训练线：Data 10B→1.3B / Edit 90M→45M → progressive pretrain/SFT → Diffusion-NFT（T2I 20K prompts 单 reward 路由；Edit 30K + RationalRewards，Edit:Gen=4:1）→ 4-step D-DMD + adversarial guidance。Turbo 单 A100 1024² 出图 0.59s。'
+group: '基模精读'
 ---
 
 # 微软原生分辨率基模 Mage-Flow (Mage-VAE + Native-Resolution MMDiT + Diffusion-NFT)

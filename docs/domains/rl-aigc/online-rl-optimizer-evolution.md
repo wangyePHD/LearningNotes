@@ -3,6 +3,8 @@ type: survey
 tags: ['T2I', 'RL', 'Flow Matching', 'GRPO', 'DiffusionNFT']
 status: reading
 summary: '没有显式步级似然时，怎么把终局的奖励信号，低方差、不崩坏地变成速度场 $v_\theta(x_t, t)$ 的更新梯度？'
+group: '阅读主线与总览'
+related: ['/domains/rl-aigc/reward-hacking/forward-rl-anti-collapse-overview', '/domains/rl-aigc/t2i-post-training-reading-index']
 ---
 
 # 主线 1：在线 RL 优化器演进线

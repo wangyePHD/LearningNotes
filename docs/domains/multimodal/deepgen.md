@@ -1,8 +1,9 @@
 ---
 type: paper
-tags: ['Unified Model', 'DiT', 'Flow Matching', 'RL', 'GRPO', 'Data-centric']
+tags: ['Unified Model', 'DiT', 'Flow Matching', 'RL', 'GRPO', 'Data-centric', 'Multimodal']
 status: reading
 summary: '3B VLM + 2B DiT = 5B 统一生成/编辑/推理模型。SCB 从 6 个 VLM 层抽特征 + learnable think tokens 桥接；训练三阶段：只训 connector 的对齐预训练 → 解冻 DiT + VLM LoRA 的联合 SFT → MR-GRPO（Eq.2–7：多奖励解耦归一化 + velocity-space KL + auxiliary SFT loss + 噪声保持随机采样，仅训 1,500 steps；RL 数据无 Edit，RISE 13.3→10.8）；仅 ~50M 样本即超越 80B HunyuanImage。'
+related: ['/domains/multimodal/clip-alignment', '/domains/vision/training-playbook']
 ---
 
 # 轻量统一多模态模型 DeepGen 1.0 (SCB + 三阶段训练 + MR-GRPO)
@@ -232,7 +233,7 @@ $$
 <mark class="hl-key">$\mu_\theta$ 就是采样 step 的**确定性分量**，噪声项被单独提出。论文明确：这一形式 *"**removes the variance normalization term** present in the standard log-probability, avoiding **numerical instability at small noise levels**"*。</mark>这里 $\mu_\theta$ 的写法本身就是 <mark class="hl-trick">**ODE 与 SDE 的统一表示**</mark>：flow-GRPO 相关的后续工作大多沿用这一范式。
 
 ::: tip 这一节真正该记住的
-<mark class="hl-key">**RL rollout 需要随机性，但新增的随机性又不能破坏原 flow scheduler 的 noise level。**</mark>噪声-保持采样 + squared-distance log-prob（去掉 variance normalization）就是 DeepGen 给出的解法。**这两条是 [Flow-GRPO 综述](./image-rl-posttraining/flow-grpo-survey-2026.md) 里 flow matching RL 通用底座的一部分，不是 DeepGen 的原创贡献**（论文自己标注为 [29] 的 concurrent improvement）。
+<mark class="hl-key">**RL rollout 需要随机性，但新增的随机性又不能破坏原 flow scheduler 的 noise level。**</mark>噪声-保持采样 + squared-distance log-prob（去掉 variance normalization）就是 DeepGen 给出的解法。**这两条是 [Flow-GRPO 综述](../vision/image-rl-posttraining/flow-grpo-survey-2026.md) 里 flow matching RL 通用底座的一部分，不是 DeepGen 的原创贡献**（论文自己标注为 [29] 的 concurrent improvement）。
 :::
 
 #### 3.3.5 三路 Reward 与按任务分组的权重配方
@@ -416,8 +417,8 @@ DeepGen §3.3 的全部数学内容就是下面 6 个式子。<mark class="hl-ke
 <mark class="hl-key">**记忆锚点：Eq. 2 管"多 reward 怎么融合"，Eq. 3/4 管"策略怎么更新 + 别跑太远"，Eq. 5 管"别忘掉 SFT 学到的东西"，Eq. 6/7 管"怎么在 flow matching 上做有探索的采样"。**</mark>四个层次正好对应 §3.3.1 / §3.3.2-3 / §3.3.3 / §3.3.4 —— <mark class="hl-trick">Eq. 2 是 DeepGen 相对 Pref-GRPO 的真正增量，Eq. 5 是另一项增量，Eq. 4/6/7 都是并发引入的既有设计。</mark>
 
 ::: info §3.3 与本文档其他笔记的关系
-- <mark class="hl-trick">**§3.3.4 的 noise-preserving SDE 与 squared-distance log-prob 是 flow-matching RL 的通用底座</mark>，详见 [Flow-GRPO 综述](./image-rl-posttraining/flow-grpo-survey-2026.md)；DeepGen 自己标注为 [29] 的并行引入。
-- <mark class="hl-trick">**§3.3.1 的 reward-wise 归一化 ↔ ERNIE-Image DPO 的双 anchor、Qwen-Image-2.0-RL 的五奖励 GRPO</mark>，属于同一族"多信号对齐"设计，对照见 [算法 × 奖励 × 基模对比](./image-rl-posttraining/rl-comparison-2026.md)。
+- <mark class="hl-trick">**§3.3.4 的 noise-preserving SDE 与 squared-distance log-prob 是 flow-matching RL 的通用底座</mark>，详见 [Flow-GRPO 综述](../vision/image-rl-posttraining/flow-grpo-survey-2026.md)；DeepGen 自己标注为 [29] 的并行引入。
+- <mark class="hl-trick">**§3.3.1 的 reward-wise 归一化 ↔ ERNIE-Image DPO 的双 anchor、Qwen-Image-2.0-RL 的五奖励 GRPO</mark>，属于同一族"多信号对齐"设计，对照见 [算法 × 奖励 × 基模对比](../vision/image-rl-posttraining/rl-comparison-2026.md)。
 - <mark class="hl-trick">**§3.3.3 的 auxiliary SFT loss ↔ LLaDA-Image 用 TwinFlow 蒸馏替代对齐、Swift-Image 用多教师在线蒸馏</mark>，都是"RL 阶段防止能力漂移"的不同解法。
 - <mark class="hl-trick">**§3.3.6 的无-edit-RL 权衡 ↔ SeFi-Image 的能力标签式 RL 采样</mark>，后者正是按能力标签控制 RL 覆盖面的做法。
 :::

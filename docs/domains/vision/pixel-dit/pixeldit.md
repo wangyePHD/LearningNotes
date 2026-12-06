@@ -3,6 +3,7 @@ type: paper
 tags: ['Diffusion', 'DiT']
 status: reading
 summary: 'Section 2.2 梳理了像素空间扩散模型从“早于潜在扩散诞生 $\to$ 因算力瓶颈受阻 $\to$ 近年借新架构重返舞台”的完整演进脉络。'
+related: ['/domains/vision/sfd-semantic-first-diffusion', '/domains/vision/mage-flow']
 ---
 
 <script setup>

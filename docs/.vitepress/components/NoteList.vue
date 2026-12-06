@@ -2,9 +2,10 @@
 import { computed } from 'vue'
 import { withBase } from 'vitepress'
 import { data as notes } from '../data/notes.data.ts'
+import { GROUP_ORDER } from '../lib/groups.mjs'
 
 // 列出某个目录下的笔记（只含直接子文件；子专题由各自的索引页列出）。
-// groups 非空时按笔记的 group 字段分组，并按 groups 的顺序显示。
+// 笔记有 group 字段时按主题分组，顺序取自 GROUP_ORDER；groups 属性可以显式覆盖。
 // 排版参考 natolambert.com 的列表：链接 + 一句话 + 右侧日期，不做三列表格。
 const props = defineProps({
   folder: { type: String, required: true },
@@ -14,11 +15,14 @@ const props = defineProps({
 const items = computed(() => notes.filter(n => n.dir === props.folder))
 
 const sections = computed(() => {
-  if (!props.groups.length) return [{ name: '', items: items.value }]
-  return props.groups.map(name => ({
-    name,
-    items: items.value.filter(n => n.group === name)
-  }))
+  const order = props.groups.length
+    ? props.groups
+    : [...new Set([...(GROUP_ORDER[props.folder] ?? []), ...items.value.map(n => n.group).filter(Boolean)])]
+  const ungrouped = items.value.filter(n => !n.group)
+  const grouped = order
+    .map(name => ({ name, items: items.value.filter(n => n.group === name) }))
+    .filter(section => section.items.length)
+  return [{ name: '', items: ungrouped }, ...grouped]
 })
 </script>
 

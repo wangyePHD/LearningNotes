@@ -4,6 +4,7 @@ tags: ['Distillation']
 status: done
 group: '模型 RL 篇'
 summary: 'TwinFlow 蒸馏替代对齐'
+related: ['/domains/vision/image-rl-posttraining/rl-comparison-2026', '/domains/rl-aigc/t2i-post-training-reading-index']
 ---
 
 # LLaDA-Image 全开源配方：无 RLHF 也 SOTA (Inclusion AI)

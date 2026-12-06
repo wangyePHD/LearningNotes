@@ -3,13 +3,14 @@ type: playbook
 tags: ['Diffusion', 'Flow Matching', 'RL', 'GRPO', 'Distillation', 'Data-centric']
 status: done
 summary: '不是论文笔记而是方法论字典：Data Engine → Pretrain/SFT → Generation/Edit → Post-training/RL → Evaluation → 实验系统 → 工业项目闭环。核心主张是「先看分布再看算法」与「RL 失败时第一检查项往往不是 RL 公式」。含三张诊断表（Data / SFT / 全局症状）与 A/B/C 证据等级标注，末尾给出八格工具箱（数据问题→Data Engine、分布不对→SFT、能力到瓶颈→capability RL、RL 漂→SFT/KL/Replay、Edit 忘 Gen→Generation Replay、多 reward 打架→Normalization/Routing、高分辨率贵→Tokenizer/System、latent 不好学→重审 VAE）。'
+group: '训练配方与总览'
 ---
 
 # 图像基模训练 Playbook / Recipe v1.0
 
 > **性质**：<mark class="hl-trick">**方法论字典，不是论文笔记**</mark>。本文是读完 Z-Image / SeFi-Image / Mage-Flow / DeepGen / Qwen-Image-2.0 / Sol-RL 六篇技术报告后蒸馏出的操作手册，按「数据 → 预训练/SFT → 生成与编辑 → 后训练 → 评估 → 实验系统 → 工业流程」组织。
 > **怎么用**：<mark class="hl-key">**当模型出现某种症状时，知道应该打开哪一个抽屉**</mark>。不是用来机械复刻某篇论文的。
-> **来源笔记**：[Z-Image](./z-image.md) · [SeFi-Image](./image-rl-posttraining/sefi-image-rl.md) · [Mage-Flow](./mage-flow.md) · [DeepGen 1.0](./deepgen.md) · [Qwen-Image-2.0](./qwen-image-2.md) · [Sol-RL 扩散 RL 高效 Rollout Scaling](./image-rl-posttraining/sol-rl.md) · [语义先行扩散范式 SFD](./sfd-semantic-first-diffusion.md) · [图像 RL 后训练专辑](./image-rl-posttraining/)
+> **来源笔记**：[Z-Image](./z-image.md) · [SeFi-Image](./image-rl-posttraining/sefi-image-rl.md) · [Mage-Flow](./mage-flow.md) · [DeepGen 1.0](../multimodal/deepgen.md) · [Qwen-Image-2.0](./qwen-image-2.md) · [Sol-RL 扩散 RL 高效 Rollout Scaling](./image-rl-posttraining/sol-rl.md) · [语义先行扩散范式 SFD](./sfd-semantic-first-diffusion.md) · [图像 RL 后训练专辑](./image-rl-posttraining/)
 
 ---
 
@@ -415,7 +416,7 @@ R=
 \sum_k w_k \tilde R_k
 $$
 
-但一定先对不同 reward 做 normalization，否则 OCR、CLIP、VLM preference 的 scale 和 variance 完全不同，其中一个 reward 很可能吞掉其他 reward。→ [DeepGen §3.3.1](./deepgen.md#_3-3-1-多奖励解耦归一化-mr-的核心)
+但一定先对不同 reward 做 normalization，否则 OCR、CLIP、VLM preference 的 scale 和 variance 完全不同，其中一个 reward 很可能吞掉其他 reward。→ [DeepGen §3.3.1](../multimodal/deepgen.md#_3-3-1-多奖励解耦归一化-mr-的核心)
 
 另一种是 Mage-Flow 风格：
 
@@ -634,7 +635,7 @@ L_{\rm RL}
 \lambda_{\rm KL}L_{\rm KL}.
 $$
 
-<mark class="hl-trick">**并不是每套算法都必须三个全加，而是要知道它们分别解决什么**</mark> → [DeepGen §3.3.2 / §3.3.3](./deepgen.md#_3-3-2-grpo-目标与-velocity-space-kl)
+<mark class="hl-trick">**并不是每套算法都必须三个全加，而是要知道它们分别解决什么**</mark> → [DeepGen §3.3.2 / §3.3.3](../multimodal/deepgen.md#_3-3-2-grpo-目标与-velocity-space-kl)
 
 | 现象 | 首先考虑的手段 |
 | :--- | :--- |
@@ -919,7 +920,7 @@ $$
 | :--- | :--- | :--- | :--- |
 | **[Z-Image](./z-image.md)** | 完整 Data→Pretrain→SFT→Distillation→RLHF 工业链；Generation/Edit 联合能力建设；分阶段组织训练数据 | 如何把大量异质数据组织成连续训练 curriculum | <mark class="hl-trick">〔B〕</mark> 更适合作为“完整工业流水线模板”；<mark class="hl-trick">**具体某些 ratio 不应当作通用最优值**</mark> |
 | **[SeFi-Image](./image-rl-posttraining/sefi-image-rl.md)** | Semantic-first、dual VAE、SFD，再接 SFT、DiffusionNFT、DMD2 | latent 表示、语义能力以及少步生成之间的协同 | <mark class="hl-trick">〔B〕</mark> 最大启发是：<mark class="hl-key">**Tokenizer / latent 设计本身会决定后面模型好不好学**</mark>，不能永远只从数据/RL 找问题 |
-| **[DeepGen 1.0](./deepgen.md)** | Alignment Pretrain + Joint SFT；MR-GRPO；multi-reward；auxiliary SFT + KL；reward-wise normalization | 多能力联合 post-training，同时抑制 RL drift | <mark class="hl-key">〔A〕</mark> 对做后训练尤其重要：<mark class="hl-key">**RL 中保留 supervised signal、reward normalization、防漂机制确实值得优先考虑**</mark>；<mark class="hl-trick">且它给出了唯一可直接借的失效时钟表（300/600/1000 steps）</mark> |
+| **[DeepGen 1.0](../multimodal/deepgen.md)** | Alignment Pretrain + Joint SFT；MR-GRPO；multi-reward；auxiliary SFT + KL；reward-wise normalization | 多能力联合 post-training，同时抑制 RL drift | <mark class="hl-key">〔A〕</mark> 对做后训练尤其重要：<mark class="hl-key">**RL 中保留 supervised signal、reward normalization、防漂机制确实值得优先考虑**</mark>；<mark class="hl-trick">且它给出了唯一可直接借的失效时钟表（300/600/1000 steps）</mark> |
 | **[Mage-Flow](./mage-flow.md)** | Mage-VAE；Native Resolution Packing；Edit 中 Generation replay；capability-routed Diffusion-NFT；two-stage capability curriculum；系统级 kernel optimization | 高分辨率效率、Edit forgetting、能力定向 alignment | <mark class="hl-key">〔A〕</mark> Mage-VAE/系统优化有很强实证；Generation replay 有一定 ablation 支持；<mark class="hl-trick">**2:4:1 等具体 RL ratio 没有证明是最优，不应机械照搬**</mark> |
 | **[Qwen-Image-2.0](./qwen-image-2.md)** | Capability-driven data taxonomy；四类 task-specific caption；六阶段数据 curriculum；<mark class="hl-trick">**错误归因驱动的 Data Flywheel（三轨路由）**</mark>；逆向退化构造 PE 数据 + PE 侧 GRPO；<mark class="hl-key">**Hybrid CFG（rollout 全开、优化只走 conditional）**</mark>；五维分任务 reward + scale calibration | 统一生编基模的数据系统设计；prompt 重写的可训练化；扩散 RL 的成本控制 | <mark class="hl-key">〔B〕</mark> 系统设计 unusually 完整，是四篇里<mark class="hl-key">**最接近“可直接照搬的流程”**</mark>的一篇；但<mark class="hl-trick">**全篇零 ablation，所有阈值、比例、reward 权重、数据量均未公开，不能当可复现 recipe**</mark>。<mark class="hl-trick">其中「多 reward 先统一 scale」在 DeepGen 侧是 〔A〕，在本篇只是 〔B〕</mark> |
 | **[Sol-RL](./image-rl-posttraining/sol-rl.md)** | Cheap Explore / Selective High-Fidelity Learn：NVFP4 低精度探索 + reward 排序挑两端 seed + BF16 重生成；exploration 步数远低于训练步数 | rollout scaling 的计算瓶颈——大量候选注定被丢弃却已付全额高精度成本 | <mark class="hl-key">〔A〕</mark> Table 2/3/8 三组直接消融（探索步数、池子大小、排序保真度）；<mark class="hl-trick">**但它是系统/工程贡献，algorithm 是 DiffusionNFT、selective training 来自 DanceGRPO**</mark>，且加速强依赖 Blackwell 硬件（SANA 仅 1.41×），相对 naïve scaling 质量打平而非更好 |
@@ -976,7 +977,7 @@ $$
 | [Z-Image](./z-image.md) | §2 数据四模块 / §4.1 S3-DiT / §4.5 蒸馏 / §4.6 RLHF |
 | [SeFi-Image](./image-rl-posttraining/sefi-image-rl.md) | SFD 语义先行、dual VAE、DiffusionNFT |
 | [Mage-Flow](./mage-flow.md) | §2 Data / §3 训练 / §4 Diffusion-NFT / §6 系统效率 |
-| [DeepGen 1.0](./deepgen.md) | §3.3 MR-GRPO / §4 Data / 三条失效时钟 |
+| [DeepGen 1.0](../multimodal/deepgen.md) | §3.3 MR-GRPO / §4 Data / 三条失效时钟 |
 | [语义先行扩散范式 SFD](./sfd-semantic-first-diffusion.md) | SeFi-Image 的前置篇 |
 | [图像基模 RL 后训练专辑 (2026)](./image-rl-posttraining/) | 9 篇 RL/DPO/NFT 单篇 + [算法 × 奖励 × 基模对比](./image-rl-posttraining/rl-comparison-2026.md) |
 | [AIGC 数据集专题](./datasets/) | 预训练/持续训练/SFT/评测集全生命周期 |

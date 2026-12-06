@@ -3,6 +3,7 @@ type: paper
 tags: ['Diffusion', 'Flow Matching', 'VAE', 'Representation Alignment']
 status: done
 summary: 'SFD 前置精读：复合语义-纹理隐空间 + 固定偏移 Δt 异步去噪三阶段调度，ImageNet 256 FID 1.04、较 DiT 收敛快 100×，FLOPs 开销 <0.01%。'
+group: '基模精读'
 ---
 
 # 语义先行扩散范式 (Semantic-First Diffusion, SFD)

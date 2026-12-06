@@ -4,6 +4,7 @@ tags: ['RL', 'DPO', 'Distillation']
 status: done
 group: '模型 RL 篇'
 summary: 'Flow Matching DPO + 双 anchor + MT-DMD'
+related: ['/domains/vision/image-rl-posttraining/rl-comparison-2026', '/domains/rl-aigc/dpo/realdpo']
 ---
 
 # ERNIE-Image 轻量 DPO 与多教师蒸馏 (百度 8B)

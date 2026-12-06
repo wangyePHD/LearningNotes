@@ -3,6 +3,8 @@ type: survey
 tags: ['T2I', 'RL', 'Reward Hacking']
 status: reading
 summary: '在代理奖励不完美的前提下，如何防止 Forward RL 把基座的分布训塌（掉多样性）或训歪（Reward Hacking）。'
+group: '阅读主线与总览'
+related: ['/domains/rl-aigc/online-rl-optimizer-evolution', '/domains/rl-aigc/t2i-post-training-reading-index']
 ---
 
 # 主线 3：Forward RL 的分布塌缩与 Reward Hacking

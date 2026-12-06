@@ -4,6 +4,8 @@ tags: ['Distillation', 'Diffusion', 'Unified Model', 'Multimodal', 'Image Editin
 status: reading
 summary: '用 cross-paradigm OPD 把 AR-VLM 的理解能力和连续流模型的编辑能力蒸馏进统一离散扩散模型：AR Teacher → Student AR View（block size=1）→ Student Diffusion View 两段式 transitive distillation，避开把 AR 分数直接拷进双向 Mask 上下文；生成侧用 token age 中间态做 progressive self-refining diffusion；Elastic-MoT 按任务激活 8B / 12B / 16B。'
 models: ['NLD-Uni', 'NLD', 'Nemotron-3 Nano Omni', 'Qwen-Image', 'LaViDa-O']
+group: '方法与变体'
+related: ['/domains/rl-aigc/opd/nld-uni-image-edit-opd', '/domains/rl-aigc/opd/aigc-opd-opsd-survey']
 ---
 
 # Nemotron-Labs-Diffusion-Uni：统一理解与生成的离散扩散模型

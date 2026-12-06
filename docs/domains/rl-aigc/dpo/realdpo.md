@@ -3,6 +3,7 @@ type: paper
 tags: ['Diffusion', 'Video Gen', 'RL', 'DPO', 'Data-centric']
 status: reading
 summary: 'RealDPO 最值得借鉴的不是新的 Loss，而是改变偏好数据的构造方式——直接把真实数据作为可靠的 Win。'
+related: ['/domains/rl-aigc/dpo/realalign', '/domains/rl-aigc/t2i-post-training-reading-index']
 ---
 
 # RealDPO：用真实数据替代生成样本作为 Win

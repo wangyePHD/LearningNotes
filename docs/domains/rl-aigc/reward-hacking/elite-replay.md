@@ -3,6 +3,7 @@ type: paper
 tags: ['LLM', 'T2I', 'RL', 'Data-centric', 'Fine-tuning']
 status: done
 summary: 'EliteReplay 先在训练前用质量-多样性搜索（MAP-Elites）给每条题建一个“去重精英档案库（每种不同解只留 1 个高分精英）”，然后在 RL 全程持续混入档案库的监督回放损失，推理时单模型直出、零额外开销。'
+group: '多样性与塌缩防御'
 ---
 
 # EliteReplay: Preserving Diverse Solutions in RL Post-Training via Quality-Diversity Search

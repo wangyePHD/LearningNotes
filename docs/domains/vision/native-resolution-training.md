@@ -2,6 +2,9 @@
 type: method
 tags: ['DiT', 'Efficiency']
 summary: '保留图像原始长宽比，将不同尺寸的图像转换成变长 Tokens，通过 Packing + VarLen Attention 实现高效训练。'
+title: '原生分辨率与渐进分辨率训练（Mage-Flow / MOSS-Image）'
+group: '可控生成与训练方法'
+related: ['/domains/vision/mage-flow', '/domains/vision/moss-image']
 ---
 
 ### 知识点：如何高效训练不同分辨率的图像？（Mage-Flow / MOSS-Image）

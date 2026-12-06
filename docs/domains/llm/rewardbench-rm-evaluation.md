@@ -3,6 +3,7 @@ type: method
 tags: ['LLM', 'Reward Model', 'Benchmark', 'RL', 'Reward Hacking']
 status: reading
 summary: '现在工业界和学术界评测一个 RM，已经形成了一套从离线到在线的三层标准流程：'
+group: '后训练方法与评测'
 ---
 
 # RewardBench 1 与 2：Reward 模型训练好之后，到底怎么评测？

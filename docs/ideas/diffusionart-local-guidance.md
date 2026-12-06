@@ -4,6 +4,7 @@ tags: ['Diffusion', 'Flow Matching', 'RL', 'Reward Hacking', 'Hypothesis']
 status: draft
 summary: '解耦 ART 的“盲目全局推力”'
 models: ['DiffusionART', 'DiffusionNFT']
+related: ['/domains/rl-aigc/diffusionart', '/domains/rl-aigc/diffusionnft-vs-diffusionart']
 ---
 
 # DiffusionART 改进设想：解耦“盲目全局推力”

@@ -3,6 +3,7 @@ type: paper
 tags: ['Diffusion', 'T2I', 'DPO', 'Data-centric', 'Image Editing']
 status: reading
 summary: '对人体结构生成任务而言，最值得借鉴的是：通过真实图像构造内容高度对应的局部退化样本，让 Winner 和 Loser 之间的差异尽可能集中在希望优化的视觉属性上。'
+related: ['/domains/rl-aigc/dpo/realdpo', '/domains/rl-aigc/t2i-post-training-reading-index']
 ---
 
 # RealAlign：利用真实数据进行扩散模型对齐
