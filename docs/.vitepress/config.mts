@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitepress'
 import { buildSidebar, collectNotes } from './lib/notes.mjs'
 import { readingContents } from './lib/reading-contents.mjs'
+import { researchRoute } from './lib/research-direction.mjs'
 
 // 板块结构：侧边栏的标题与概览页文字。笔记条目由 frontmatter 自动生成，这里不用手动登记。
 const sections = [
@@ -112,6 +113,7 @@ export default defineConfig({
 
     // 顶部导航栏（首页与仪表盘通过左上角 logo 进入）
     nav: [
+      { text: '研究方向调研', link: researchRoute },
       {
         text: '研究领域',
         items: [

@@ -1,0 +1,61 @@
+/* Applied only to the embedded document; the original HTML remains a static asset. */
+@media screen {
+  :root {
+    color-scheme: light;
+    --paper: #fff;
+    --panel: #fff;
+    --ink: #202020;
+    --dim: #5c5c5c;
+    --accent: #262626;
+    --line: #d9d9d9;
+    --soft: #f3f3f3;
+    --warm: #343434;
+    --bar: #555;
+    --sky: #747474;
+    --track: #e9e9e9;
+  }
+
+  :root[data-research-theme='dark'] {
+    color-scheme: dark;
+    --paper: #191919;
+    --panel: #191919;
+    --ink: #ededed;
+    --dim: #b7b7b7;
+    --accent: #ededed;
+    --line: #404040;
+    --soft: #242424;
+    --warm: #d7d7d7;
+    --bar: #c6c6c6;
+    --sky: #999;
+    --track: #353535;
+  }
+
+  ::selection { background: #80808040; }
+  body { font-family: 'Iowan Old Style', Georgia, 'Noto Serif CJK SC', 'Songti SC', SimSun, serif; line-height: 1.85; }
+  article { padding: 24px clamp(10px, 3.5vw, 46px) 54px; }
+  header { border-top-width: 2px; }
+  header > p, section > p, .company p { max-width: 78ch; }
+  section { border-top: 1px solid var(--line); margin-top: 42px; padding-top: 24px; }
+  .label, .stats strong { color: var(--ink); }
+  .label { letter-spacing: .04em; }
+  nav, table, .label, small, .small, .muted, .refs, figcaption, .bar, .row { font-family: system-ui, sans-serif; }
+  .stats div { border-top-color: var(--line); }
+  a { color: var(--accent); text-decoration-style: solid; }
+  a[href^='#'] { text-decoration-style: solid; }
+  a:hover { text-decoration-thickness: 2px; }
+  a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  aside, .box, .company, figure { background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 15px 0; }
+  aside { padding-inline-start: 14px; border-top: 0; border-inline-start: 2px solid var(--line); }
+  th { background: var(--soft); }
+  .track { background: var(--track); border-radius: 0; }
+  figure .row.small span:nth-child(-n+2)::before {
+    display: inline-block;
+    inline-size: .75em;
+    block-size: .75em;
+    margin-inline-end: .35em;
+    background: var(--accent);
+    content: '';
+  }
+  figure .row.small span:first-child::before { background: var(--sky); }
+  .tag { border-radius: 0; }
+}

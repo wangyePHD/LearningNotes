@@ -1,0 +1,4 @@
+# Keep the released report and data byte-identical on every checkout.
+/docs/public/research-direction/original/*.html -text whitespace=-blank-at-eol
+/docs/public/research-direction/original/*.zip -text
+/docs/public/research-direction/original/*.csv -text whitespace=cr-at-eol

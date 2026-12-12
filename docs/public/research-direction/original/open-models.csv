@@ -1,0 +1,14 @@
+﻿model_id,downloads_30d,likes_cumulative,gated,repo_created,last_modified,revision,license_as_tagged,model_card
+Wan-AI/Wan2.1-T2V-1.3B,98923,708,False,2025-02-25T11:13:48.000Z,2025-03-01T09:31:33.000Z,37ec512624d61f7aa208f7ea8140a131f93afc9a,apache-2.0,https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B
+Wan-AI/Wan2.2-TI2V-5B,20849,1158,False,2025-07-18T09:35:44.000Z,2025-08-07T10:22:24.000Z,921dbaf3f1674a56f47e83fb80a34bac8a8f203e,apache-2.0,https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
+Wan-AI/Wan2.2-T2V-A14B,7986,659,False,2025-07-24T15:07:15.000Z,2025-08-07T09:43:34.000Z,c8c270b13ee05bfa474194ac9fb07a5868a97cea,apache-2.0,https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B
+Lightricks/LTX-Video,1831036,2446,False,2024-10-31T12:36:00.000Z,2025-07-16T14:32:35.000Z,8984fa25007f376c1a299016d0957a37a2f797bb,other,https://huggingface.co/Lightricks/LTX-Video
+Lightricks/LTX-2,596122,1778,False,2026-01-03T10:23:39.000Z,2026-10-22T08:57:03.000Z,64f65d09e0b76c96202b5bc09997673184cf9b5d,other,https://huggingface.co/Lightricks/LTX-2
+Lightricks/LTX-2.3,1115752,2053,False,2026-03-04T22:28:28.000Z,2026-10-22T08:57:42.000Z,c1521179de480464f366a98a9d9b2acc4cc097b9,other,https://huggingface.co/Lightricks/LTX-2.3
+Lightricks/LTX-2.5,3148309,15282,auto,2026-07-23T07:55:24.000Z,2026-11-26T10:57:37.000Z,69ecadd4932572caf956135d41cbcdbd697aa442,other,https://huggingface.co/Lightricks/LTX-2.5
+MiniMaxAI/MiniMax-H3,5509574,7185,False,2026-07-28T10:45:18.000Z,2026-11-24T04:56:04.000Z,12253298adb81e36757eabebb81d2ba1c0cc70cc,other,https://huggingface.co/MiniMaxAI/MiniMax-H3
+Pika-Labs/Pika-H3-Flex,146870,627,False,2026-10-29T17:08:44.000Z,2026-11-07T21:24:24.000Z,ca45d99f9b1d1859ffb9dc1cd6bfaaa994257f56,other,https://huggingface.co/Pika-Labs/Pika-H3-Flex
+MIN-Lab/minWM,0,9,False,2026-05-13T02:13:56.000Z,2026-09-10T07:57:17.000Z,02cf0a0c8692119ae81bbd75e91e5dd93e5617f7,mit,https://huggingface.co/MIN-Lab/minWM
+runwayml/praxis-1-base,238,11,auto,2026-11-04T17:39:38.000Z,2026-11-11T13:52:28.000Z,2d61610bda3d4eb620c6b9fb7a83281303a0a6f5,apache-2.0,https://huggingface.co/runwayml/praxis-1-base
+Etched/oasis-500m,394,522,auto,2024-10-31T15:16:25.000Z,2024-11-04T20:26:21.000Z,4ca7d2d811f4f0c6fd1d5719bf83f14af3446c0c,mit,https://huggingface.co/Etched/oasis-500m
+tencent/HunyuanVideo-1.5,2194,672,False,2025-11-18T06:36:54.000Z,2025-12-25T03:58:59.000Z,9b49404b3f5df2a8f0b31df27a0c7ab872e7b038,other,https://huggingface.co/tencent/HunyuanVideo-1.5
