@@ -52,6 +52,7 @@ const sections = [
   { dir: 'projects', title: '个人复现与落地项目', overview: '项目概览与看板' },
   { dir: 'ideas', title: '科研灵感空间', overview: '科研 Idea 灵感池' },
   { dir: 'daily-arxiv', title: '每日 arXiv 速览', overview: '每日速览索引与用法' },
+  { dir: 'x-research-radar', title: 'X 科研雷达', overview: '按日期归档' },
   { dir: 'reviews', title: '研习复盘与时光机', overview: '周报时光机总览' },
 ]
 
@@ -136,6 +137,7 @@ export default defineConfig({
         text: '日志',
         items: [
           { text: '每日 arXiv', link: '/daily-arxiv/' },
+          { text: 'X 科研雷达', link: '/x-research-radar/' },
           { text: '研习复盘', link: '/reviews/' },
           { text: '研习白板', link: '/whiteboard/' }
         ]

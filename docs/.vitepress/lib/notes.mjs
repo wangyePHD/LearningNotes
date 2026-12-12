@@ -106,6 +106,7 @@ const DOMAIN_RULES = [
   ['projects', '实战项目', 'domain-projects'],
   ['ideas', 'Idea', 'domain-ideas'],
   ['daily-arxiv', '每日 arXiv', 'domain-log'],
+  ['x-research-radar', 'X 科研雷达', 'domain-log'],
   ['reviews', '复盘', 'domain-log'],
   ['whiteboard', '白板', 'domain-log'],
 ]
