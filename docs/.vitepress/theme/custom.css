@@ -84,6 +84,7 @@
 
   /* 阅读版心：与 rlhfbook.com 的 672px、Interconnects 的 728px 对齐 */
   --measure: 720px;
+  --home-width: 960px;
   /* 宽屏下图片允许破出版心的距离 */
   --breakout: 0px;
 }
@@ -180,23 +181,22 @@ body {
   border-radius: 8px;
 }
 
-.VPNavBarMenuLink,
-.VPNavBarMenuGroup .button {
+.VPNavBar .VPNavBarMenuLink,
+.VPNavBar .VPNavBarMenuGroup .button {
+  padding-inline: 8px;
+}
+
+.VPNavBar .VPNavBarMenuLink,
+.VPNavBar .VPNavBarMenuGroup .button .text {
   color: var(--vp-c-text-2);
   font-size: 13px;
   font-weight: 500;
   transition: color 160ms ease;
 }
 
-.VPNavBarMenuLink:hover,
-.VPNavBarMenuLink.active,
-.VPNavBarMenuGroup .button:hover {
-  color: var(--vp-c-text-1);
-}
-
-.VPNavBarMenuLink.active {
-  text-decoration-color: var(--vp-c-brand-1);
-  text-underline-offset: 6px;
+.VPNavBar .VPNavBarMenuLink:is(:hover, .active),
+.VPNavBar .VPNavBarMenuGroup:is(:hover, .active) .button .text {
+  color: var(--vp-c-brand-1);
 }
 
 .VPNavBarAppearance .VPSwitchAppearance {
@@ -335,6 +335,7 @@ body {
 .vp-doc h4 {
   color: var(--vp-c-text-1);
   font-family: var(--editorial-serif);
+  text-wrap: balance;
 }
 
 /* 标题大而细：h1 / h2 用 regular，h3 以下靠字号与字重区分 */
@@ -351,10 +352,14 @@ body {
   margin-bottom: 1rem;
   padding-top: 0;
   border-top: 0;
-  font-size: 1.6rem;
+  font-size: clamp(1.55rem, 2.15vw, 1.875rem);
   font-weight: 400;
   letter-spacing: -0.005em;
   line-height: 1.4;
+}
+
+.vp-doc h2 .header-anchor {
+  top: 0;
 }
 
 .vp-doc h3 {
@@ -464,10 +469,21 @@ body {
   content: none;
 }
 
+/* 行内 SVG 保持文字基线；编号公式覆盖 MathJax 的内联 min-width，允许局部横滚。 */
+.vp-doc mjx-container:not([display]) > svg {
+  max-width: 100%;
+  height: auto;
+}
+
 .vp-doc .math-block,
-.vp-doc .math-display {
+.vp-doc .math-display,
+.vp-doc mjx-container[display="true"] {
+  min-width: 0 !important;
+  max-width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   margin: 1.6rem 0;
+  padding-block: 0.25rem;
 }
 
 /* 表格：数据密集，回到无衬线 */
@@ -510,6 +526,11 @@ body {
   background: var(--vp-c-bg-soft);
 }
 
+.vp-doc td:first-child > strong:only-child {
+  display: inline-block;
+  min-width: 5.1em;
+}
+
 /* 图片：无边框、无圆角；下一行若是独占的斜体，渲染成图注 */
 .vp-doc p > img,
 .vp-doc > img {
@@ -538,11 +559,17 @@ body {
   margin: 2.2rem 0;
 }
 
+.vp-doc figure p:has(> img:only-child),
+.vp-doc figure p > img:only-child {
+  margin: 0 auto;
+}
+
 .vp-doc figcaption {
-  margin-top: 0.6rem;
-  color: var(--vp-c-text-3);
-  font-family: var(--editorial-sans);
-  font-size: 0.78rem;
+  text-wrap: balance;
+  margin: 0.65rem auto 0;
+  max-width: 60ch;
+  color: var(--vp-c-text-2);
+  font: 0.82rem/1.65 var(--editorial-sans);
   text-align: center;
 }
 
@@ -801,50 +828,254 @@ mark.hl-spec {
   line-height: 1.25;
 }
 
-/* 标题下那一行「返回目录 · 英文原章」做成书的导航条 */
-.book .vp-doc h1 + p {
-  margin: 1.4rem 0 2.4rem;
-  padding: 10px 14px;
-  border: 0;
-  border-radius: var(--editorial-radius);
-  background: var(--vp-c-bg-soft);
-  font-family: var(--editorial-sans);
-  font-size: 0.8rem;
-  line-height: 1.7;
+/* 「返回目录 · 英文原章」与标题排在一起，不额外加一层容器。 */
+.book .vp-doc h1 + p:has(> a:first-child) {
+  margin: -0.6rem 0 2.6rem;
+  color: var(--vp-c-text-2);
+  font: 0.86rem/1.8 var(--editorial-sans);
 }
 
-.book .vp-doc h1 + p a {
-  text-decoration: none;
+.book.is-reading .vp-doc h1,
+.book.is-reading .vp-doc h1 + p:has(> a:first-child) {
+  text-align: center;
 }
 
-.book .vp-doc h1 + p a:hover {
-  text-decoration: underline;
-}
-
-/* 右侧目录：缩进式蓝色链接，接近 rlhfbook.com 的 Chapter Contents */
 .book .VPDocAsideOutline .outline-link {
   color: var(--vp-c-brand-1);
   font-family: var(--editorial-serif);
-  font-size: 13px;
+  font-size: 14px;
+  white-space: normal;
 }
 
-.book .VPDocAsideOutline .outline-link.active {
-  font-weight: 600;
-}
-
-.book .VPDocAsideOutline .outline-nested {
-  padding-left: 16px;
-}
-
-/* ---------------------------------------------------------------------------
- * home：个人主页式首页（浅灰底 + 白色卡片）
- * ------------------------------------------------------------------------ */
+/* 个人主页和阅读页把站点导航作为页眉，滚动后留出完整的阅读空间。 */
 .Layout.home {
   background: #f1f1ee;
 }
 
 .dark .Layout.home {
   background: #121311;
+}
+
+.Layout:is(.home, .is-reading) {
+  --vp-nav-height: 60px;
+}
+
+.Layout.home .VPNav {
+  position: relative;
+}
+
+.Layout.is-reading .VPNav {
+  position: sticky;
+  top: 0;
+  background: var(--vp-c-bg);
+  transition: top 180ms ease;
+}
+
+.Layout.is-reading.hide-header .VPNav:not(:has(.screen-open, :focus-visible)) {
+  top: calc(-1 * var(--vp-nav-height));
+}
+
+.Layout:is(.home, .is-reading) .VPContent {
+  padding: 0;
+}
+
+.Layout:is(.home, .is-reading) .VPNavBar:not(.screen-open),
+.Layout:is(.home, .is-reading) .VPNavBar .content-body {
+  --vp-nav-bg-color: transparent;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.Layout:is(.home, .is-reading) .VPNavBar :is(.logo, .divider, .VPNavBarSocialLinks, .VPNavBarExtra),
+.Layout:is(.home, .is-reading) .VPLocalNav {
+  display: none;
+}
+
+.Layout.home .VPNavBar .container {
+  max-width: var(--home-width);
+}
+
+.Layout:is(.home, .is-reading) .VPNavBar .VPNavBarTitle .title {
+  border-bottom: 0;
+  color: var(--vp-c-text-2);
+}
+
+.Layout:is(.home, .is-reading) .VPNavBarSearch {
+  justify-content: flex-end;
+  padding-left: 0;
+}
+
+@media (min-width: 768px) {
+  .Layout:is(.home, .is-reading) .VPNavBarAppearance {
+    display: flex;
+  }
+}
+
+.Layout.home .DocSearch-Button {
+  margin-right: 10px;
+}
+
+.Layout.home .DocSearch-Button-Keys {
+  display: none;
+}
+
+/* 给中等宽度的屏幕留出搜索、菜单和阅读切换的空间。 */
+@media (max-width: 1359px) {
+  .VPNavBarSearch .DocSearch-Button :is(.DocSearch-Button-Placeholder, .DocSearch-Button-Keys) {
+    display: none;
+  }
+
+  .VPNavBarSearch .DocSearch-Button {
+    padding: 0;
+    width: 36px;
+    justify-content: center;
+  }
+
+  .VPNavBarSearch .DocSearch-Button .DocSearch-Search-Icon {
+    margin: 0;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+  .VPNav .VPNavBarMenu, .VPNav .VPNavBarExtra {
+    display: none;
+  }
+
+  .VPNav .VPNavBarHamburger {
+    display: flex;
+  }
+
+  .VPNav .VPNavScreen {
+    display: block;
+  }
+}
+
+/* 专注阅读：保留原生搜索、主题切换、上下篇及相关笔记。 */
+.reading-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin-left: 18px;
+  color: var(--vp-c-text-2);
+  font: 500 13px/1.5 var(--editorial-sans);
+}
+
+.reading-toggle:hover, .is-reading .reading-toggle {
+  color: var(--vp-c-brand-1);
+}
+
+.Layout.is-reading :is(.VPSidebar, .VPNavBarMenu, .VPDoc > .container > .aside),
+.Layout:not(.is-reading) .reading-contents {
+  display: none;
+}
+
+.Layout.is-reading .VPNavBar .container > .title {
+  position: static;
+  width: auto;
+  padding: 0;
+}
+
+.Layout.is-reading .VPNavBar .container > .content {
+  padding: 0;
+}
+
+@media (min-width: 960px) {
+  .Layout.is-reading .VPNavBar .wrapper {
+    padding: 0 32px;
+  }
+
+  .Layout.is-reading .VPNavBar .container {
+    max-width: var(--vp-layout-max-width);
+  }
+}
+
+@media (max-width: 767px) {
+  .VPNavBar .reading-toggle {
+    margin-left: 0;
+    font-size: 12px;
+  }
+
+  .reading-toggle svg {
+    display: none;
+  }
+
+  .VPNavBar .wrapper {
+    padding-left: 16px;
+  }
+}
+
+@media (max-width: 389px) {
+  .VPNavBar .VPNavBarTitle .title {
+    font-size: 14px;
+  }
+
+  .VPNavBar .VPNavBarTitle .logo {
+    display: none;
+  }
+
+  .VPNavBar .content-body {
+    column-gap: 2px;
+  }
+}
+
+.is-reading .VPDoc {
+  padding-top: clamp(24px, 5vw, 72px);
+}
+
+.is-reading .vp-doc p {
+  line-height: 1.8;
+}
+
+.is-reading .vp-doc h2 {
+  font-size: clamp(1.55rem, 2.45vw, 1.875rem);
+}
+
+.is-reading .vp-doc hr:has(+ h2) {
+  display: none;
+}
+
+.is-reading .note-meta {
+  margin: 28px 0 0;
+}
+
+.vp-doc .reading-contents {
+  margin: 2rem 0 2.8rem;
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.vp-doc .reading-contents summary {
+  margin: 0;
+  font-size: 1.22rem;
+  cursor: pointer;
+}
+
+.reading-contents summary::marker {
+  color: var(--vp-c-text-2);
+  font-size: 0.68em;
+}
+
+.vp-doc .reading-contents ul {
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vp-doc .reading-contents li + li,
+.vp-doc .reading-contents li ul {
+  margin-top: 0.25em;
+}
+
+.vp-doc .reading-contents li ul {
+  padding-left: 1.35em;
+  font-size: 0.94rem;
+}
+
+.vp-doc .reading-contents a:not(:hover) {
+  text-decoration: none;
 }
 
 /* 滚动条与动效 */

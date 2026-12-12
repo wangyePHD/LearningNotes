@@ -111,6 +111,10 @@ const items = computed(() => [...explicit.value, ...auto.value])
 }
 
 .related-notes p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   margin: 3px 0 0;
   color: var(--vp-c-text-2);
   font-size: 0.84rem;

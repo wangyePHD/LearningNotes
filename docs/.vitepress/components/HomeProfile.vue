@@ -1,12 +1,10 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { withBase } from 'vitepress'
 import { data as notes } from '../data/notes.data.ts'
 
-// 个人主页式首页。排版参考 natolambert.com：浅灰底 + 白色卡片、居中窄栏、
-// 一段自我介绍、几行「标签 → 链接」、最近更新与入口清单。文字沿用原仪表盘的内容。
-
-const recent = computed(() => notes.slice(0, 8))
+const expanded = ref(false)
+const recent = computed(() => notes.slice(0, expanded.value ? 8 : 4))
 
 const linkRows = [
   {
@@ -21,35 +19,6 @@ const linkRows = [
       { text: 'RSI', href: '/domains/rsi/' },
       { text: '蒸馏专题', href: '/domains/distillation/' }
     ]
-  },
-  {
-    label: '基石与工程',
-    links: [
-      { text: '通用理论基石', href: '/foundations/' },
-      { text: '算力与系统工程', href: '/infra/' },
-      { text: '实战项目', href: '/projects/' }
-    ]
-  },
-  {
-    label: '日志',
-    links: [
-      { text: '每日 arXiv', href: '/daily-arxiv/' },
-      { text: '研习复盘', href: '/reviews/' },
-      { text: '研习白板', href: '/whiteboard/' }
-    ]
-  },
-  {
-    label: '工具',
-    links: [
-      { text: '标签矩阵', href: '/tags/' },
-      { text: 'Idea 池', href: '/ideas/' },
-      { text: '想学清单', href: '/want-to-learn/' },
-      { text: '研习仪表盘', href: '/dashboard/' }
-    ]
-  },
-  {
-    label: '指南',
-    links: [{ text: '系统使用与协作指南', href: '/guide/' }]
   },
   {
     label: '外部',
@@ -86,63 +55,62 @@ const tips = [
   { label: '开放格式', text: '底层 100% 纯 Markdown 文本 + Git 版本控制，不绑定任何商业专有格式。' }
 ]
 
-const resolveHref = href => (href.startsWith('/') ? withBase(href) : href)
 const isExternal = href => !href.startsWith('/')
 </script>
 
 <template>
-  <main class="home">
-    <section class="card profile">
-      <img class="avatar" :src="withBase('/avatar.jpeg')" alt="Ye Wang (王冶)" />
-      <div class="profile-body">
-        <h1 class="name"><em>Ye Wang</em><span class="name-cn">王冶</span></h1>
-        <p class="role">在研 · Ph.D. Candidate · AI / 计算机视觉</p>
-        <p class="bio">
-          聚焦<strong>可控视觉内容生成与编辑 (Controllable Visual Synthesis)</strong>、<strong>视频生成 (Video DiT)</strong>、<strong>统一理解与生成</strong>及<strong>大模型推理与算力优化</strong>。
-        </p>
-
-        <dl class="link-rows">
-          <div v-for="row in linkRows" :key="row.label" class="link-row">
-            <dt>{{ row.label }}</dt>
-            <dd>
-              <template v-for="(link, i) in row.links" :key="link.href">
-                <span v-if="i" class="sep" aria-hidden="true">·</span>
-                <a
-                  :href="resolveHref(link.href)"
-                  :target="isExternal(link.href) ? '_blank' : undefined"
-                  :rel="isExternal(link.href) ? 'noopener' : undefined"
-                >{{ link.text }}</a>
-              </template>
-            </dd>
-          </div>
-        </dl>
-      </div>
+  <main class="home-profile">
+    <section class="profile">
+      <img class="avatar" :src="withBase('/avatar.jpeg')" alt="Ye Wang (王冶)" width="485" height="550" />
+      <header>
+        <h1 class="name"><em>Ye Wang</em><span lang="zh">王冶</span></h1>
+        <p class="role">在研 · Ph.D. Candidate<span> · </span>AI / 计算机视觉</p>
+      </header>
+      <p class="bio">
+        聚焦<strong>可控视觉内容生成与编辑 (Controllable Visual Synthesis)</strong>、<strong>视频生成 (Video DiT)</strong>、<strong>统一理解与生成</strong>及<strong>大模型推理与算力优化</strong>。
+      </p>
+      <dl>
+        <div v-for="row in linkRows" :key="row.label" class="link-row">
+          <dt>{{ row.label }}</dt>
+          <dd>
+            <a v-for="link in row.links" :key="link.href"
+              :href="withBase(link.href)"
+              :target="isExternal(link.href) ? '_blank' : undefined"
+              :rel="isExternal(link.href) ? 'noopener' : undefined"
+            >{{ link.text }}</a>
+          </dd>
+        </div>
+      </dl>
     </section>
 
-    <section class="card">
-      <h2>最近更新</h2>
-      <ul class="recent">
+    <section class="updates">
+      <header>
+        <h2>最近更新</h2>
+        <button v-if="notes.length > 4" type="button" :aria-expanded="expanded" aria-controls="recent" @click="expanded = !expanded">
+          {{ expanded ? '收起' : '更多更新' }}
+        </button>
+      </header>
+      <ul id="recent" class="recent">
         <li v-for="n in recent" :key="n.url">
-          <span class="date">{{ n.date }}</span>
           <a :href="withBase(n.url)">{{ n.title }}</a>
-          <span class="dash" aria-hidden="true">—</span>
-          <span class="sum">{{ n.summary }}</span>
+          <time :datetime="n.date">{{ n.date }}</time>
+          <p>{{ n.summary }}</p>
         </li>
       </ul>
     </section>
 
-    <section class="card">
-      <h2>研究领域与板块</h2>
+    <details>
+      <summary>研究领域与板块</summary>
       <ul class="areas">
         <li v-for="area in researchAreas" :key="area.href">
           <a :href="withBase(area.href)">{{ area.title }}</a>
           <p>{{ area.description }}</p>
         </li>
       </ul>
-    </section>
+    </details>
 
-    <section class="card">
-      <h2>使用提示</h2>
+    <details>
+      <summary>使用提示</summary>
       <ul class="tips">
         <li v-for="tip in tips" :key="tip.label">
           <strong>{{ tip.label }}</strong>
@@ -151,239 +119,287 @@ const isExternal = href => !href.startsWith('/')
       </ul>
       <p class="more">
         <a :href="withBase('/guide/')">完整使用指南</a>
-        <span class="sep" aria-hidden="true">·</span>
+        <span aria-hidden="true"> · </span>
         <a :href="withBase('/dashboard/')">研习仪表盘</a>
       </p>
-    </section>
+    </details>
   </main>
 </template>
 
 <style scoped>
-.home {
-  max-width: 780px;
-  margin: 0 auto;
-  padding: 40px 20px 72px;
+.home-profile {
+  width: min(var(--home-width), 100% - 40px);
+  margin: 0 auto 64px;
   font-family: var(--editorial-sans);
 }
 
-.card {
-  margin-bottom: 20px;
-  padding: 30px 32px;
-  border-radius: 10px;
+.profile,
+.updates,
+details {
   background: var(--vp-c-bg);
+  padding: 26px 32px;
+  border-radius: 8px;
 }
 
-.card h2 {
-  margin: 0 0 14px;
-  color: var(--vp-c-text-1);
-  font-family: var(--editorial-serif);
-  font-size: 1.25rem;
-  font-weight: 400;
-  line-height: 1.4;
-}
-
-/* 个人卡片 */
 .profile {
-  display: flex;
-  align-items: flex-start;
-  gap: 28px;
+  display: grid;
+  grid-template-columns: min(28%, 248px) minmax(0, 1fr);
+  gap: 12px 32px;
+  padding: 24px;
+  margin-bottom: 14px;
 }
 
 .avatar {
-  width: 136px;
-  height: 136px;
-  flex-shrink: 0;
-  border-radius: 14px;
+  grid-row: 1 / 4;
+  align-self: center;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 10px;
   object-fit: cover;
+  object-position: center 28%;
 }
 
-.profile-body {
-  min-width: 0;
+.profile header {
+  align-self: end;
 }
 
 .name {
   margin: 0;
   color: var(--vp-c-brand-1);
-  font-family: var(--editorial-sans);
-  font-size: 1.75rem;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
+  font: italic 800 clamp(2rem, 4vw, 2.6rem)/1.15 var(--editorial-sans);
+  letter-spacing: -0.025em;
 }
 
-.name em {
-  font-style: italic;
-}
-
-.name-cn {
-  margin-left: 10px;
+.name span {
+  margin-left: 14px;
   color: var(--vp-c-text-1);
-  font-size: 1.35rem;
-  font-weight: 600;
+  font: 500 0.62em/1.3 var(--editorial-serif);
+  white-space: nowrap;
 }
 
 .role {
-  margin: 6px 0 12px;
-  color: var(--vp-c-text-3);
-  font-size: 0.76rem;
-  letter-spacing: 0.04em;
+  margin-top: 6px;
+  color: var(--vp-c-text-2);
+  font: 0.86rem/1.6 var(--editorial-sans);
+  text-wrap: balance;
 }
 
 .bio {
-  margin: 0 0 16px;
-  color: var(--vp-c-text-2);
-  font-size: 0.92rem;
-  line-height: 1.8;
+  font-size: 1rem;
+  line-height: 1.75;
+  text-wrap: pretty;
 }
 
-.bio strong {
-  color: var(--vp-c-text-1);
-  font-weight: 600;
-}
-
-.link-rows {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
+dl {
   margin: 0;
 }
 
 .link-row {
+  display: grid;
+  grid-template-columns: 4em 1fr;
+  gap: 16px;
+  font-size: 0.9rem;
+  line-height: 1.9;
+}
+
+.link-row + .link-row {
+  margin-top: 4px;
+}
+
+dt {
+  font-weight: 600;
+}
+
+dd {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  font-size: 0.84rem;
-  line-height: 1.75;
-}
-
-.link-row dt {
-  width: 5.2em;
-  flex-shrink: 0;
-  color: var(--vp-c-text-1);
-  font-weight: 650;
-}
-
-.link-row dd {
+  flex-wrap: wrap;
+  column-gap: 0.8em;
   margin: 0;
-  color: var(--vp-c-text-3);
 }
 
-.link-row a {
-  white-space: nowrap;
-}
-
-.link-row a,
-.areas a,
-.recent a,
-.more a {
+a, button {
   color: var(--vp-c-brand-1);
-  text-decoration: none;
-}
-
-.link-row a:hover,
-.areas a:hover,
-.recent a:hover,
-.more a:hover {
-  text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.sep {
-  margin: 0 6px;
-  color: var(--vp-c-text-3);
+dd a {
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: var(--vp-c-brand-soft);
 }
 
-/* 最近更新 */
-.recent,
-.areas,
-.tips {
-  margin: 0;
+a:hover, button:hover {
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+}
+
+.updates {
+  border-radius: 8px 8px 0 0;
+}
+
+.updates header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+h2, summary {
+  font: 500 1.4rem/1.5 var(--editorial-serif);
+}
+
+button {
+  padding: 6px 0 6px 12px;
+  font-size: 0.86rem;
+}
+
+ul {
+  display: grid;
+  gap: 18px;
+  margin: 16px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .recent li {
-  padding: 7px 0;
-  font-size: 0.88rem;
-  line-height: 1.7;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 20px;
 }
 
-.recent .date {
-  margin-right: 10px;
-  color: var(--vp-c-text-3);
-  font-family: var(--vp-font-family-mono);
-  font-size: 0.72rem;
+.recent a, .areas a {
+  font: 600 1.06rem/1.5 var(--editorial-serif);
+  text-wrap: pretty;
 }
 
-.recent .dash {
-  margin: 0 6px;
-  color: var(--vp-c-text-3);
-}
-
-.recent .sum {
+time {
+  font: 0.75rem/1.6 var(--vp-font-family-mono);
   color: var(--vp-c-text-2);
 }
 
-/* 领域清单 */
-.areas li {
-  padding: 10px 0;
+li p, .tips li, .more {
+  margin-top: 3px;
+  color: var(--vp-c-text-2);
+  font: 0.875rem/1.7 var(--editorial-sans);
+}
+
+.recent p {
+  grid-column: 1 / -1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+details {
+  padding-block: 0;
+  border-radius: 0;
+}
+
+details:last-child {
+  padding-bottom: 10px;
+  border-radius: 0 0 8px 8px;
+}
+
+summary {
+  padding: 14px 0;
+  cursor: pointer;
   border-top: 1px solid var(--vp-c-divider);
+  font-size: 1.15rem;
 }
 
-.areas li:first-child {
-  border-top: 0;
-}
-
-.areas a {
-  font-family: var(--editorial-serif);
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.areas p {
-  margin: 3px 0 0;
+summary::marker {
   color: var(--vp-c-text-2);
-  font-size: 0.84rem;
-  line-height: 1.75;
+  font-size: 0.65em;
 }
 
-/* 使用提示 */
-.tips li {
-  padding: 6px 0;
-  color: var(--vp-c-text-2);
-  font-size: 0.86rem;
-  line-height: 1.8;
+.areas {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 36px;
+  margin: 6px 0 28px;
+}
+
+.tips {
+  gap: 8px;
+  margin: 0 0 16px;
 }
 
 .tips strong {
   margin-right: 10px;
   color: var(--vp-c-text-1);
-  font-weight: 650;
 }
 
 .more {
-  margin: 14px 0 0;
-  font-size: 0.82rem;
+  padding-bottom: 12px;
 }
 
 @media (max-width: 720px) {
-  .home {
-    padding: 20px 12px 48px;
+  .home-profile {
+    width: calc(100% - 24px);
   }
 
-  .card {
-    padding: 22px 20px;
+  .profile, .updates {
+    padding: 20px;
   }
 
   .profile {
-    flex-direction: column;
-    gap: 18px;
+    grid-template-columns: 28% 1fr;
+    grid-template-rows: auto;
+    column-gap: 16px;
   }
 
   .avatar {
-    width: 96px;
-    height: 96px;
+    grid-row: auto;
   }
 
+  .profile header {
+    align-self: center;
+  }
+
+  .name {
+    font-size: clamp(1.32rem, 7vw, 2rem);
+  }
+
+  .name span {
+    margin-left: 8px;
+  }
+
+  .role {
+    font-size: 0.77rem;
+  }
+
+  .bio, dl {
+    grid-column: 1 / -1;
+  }
+
+  .bio {
+    text-wrap: balance;
+  }
+
+  .link-row {
+    font-size: 0.84rem;
+    gap: 10px;
+  }
+
+  .recent li, .areas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  time {
+    grid-row: 1;
+    font-size: 0.71rem;
+  }
+
+  details {
+    padding-inline: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .role span {
+    display: block;
+    font-size: 0;
+  }
 }
 </style>

@@ -38,28 +38,20 @@ const updated = computed(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 14px;
-  margin: 0 0 28px;
-  color: var(--vp-c-text-3);
+  gap: 3px 12px;
+  margin: 0 0 20px;
+  color: var(--vp-c-text-2);
   font-family: var(--editorial-sans);
   font-size: 12px;
   line-height: 1.6;
 }
 
 .note-meta-place {
-  color: var(--vp-c-text-2);
-  font-weight: 650;
-}
-
-.note-meta-type {
-  letter-spacing: 0.06em;
-}
-
-.note-meta-tag {
-  color: var(--vp-c-brand-1);
+  font-weight: 600;
 }
 
 .note-meta-date {
+  margin-left: auto;
   font-family: var(--vp-font-family-mono);
   font-size: 11px;
   letter-spacing: 0.02em;

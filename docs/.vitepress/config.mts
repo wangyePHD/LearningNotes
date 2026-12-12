@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitepress'
 import { buildSidebar, collectNotes } from './lib/notes.mjs'
+import { readingContents } from './lib/reading-contents.mjs'
 
 // 板块结构：侧边栏的标题与概览页文字。笔记条目由 frontmatter 自动生成，这里不用手动登记。
 const sections = [
@@ -64,6 +65,8 @@ export default defineConfig({
   markdown: {
     math: true,
     lineNumbers: true,
+    toc: { shouldAllowNested: true },
+    config: readingContents,
     theme: {
       light: 'github-light-high-contrast',
       dark: 'github-dark-high-contrast'
@@ -78,6 +81,12 @@ export default defineConfig({
     search: {
       provider: 'local',
       options: {
+        // 索引只收录原文，避免每个小节都重复命中文首的目录。
+        _render(src, env, md) {
+          const searchEnv = { ...env, searchIndex: true }
+          const html = md.render(src, searchEnv)
+          return searchEnv.frontmatter?.search === false ? '' : html
+        },
         locales: {
           root: {
             translations: {
@@ -150,6 +159,7 @@ export default defineConfig({
 
     // 侧边栏由笔记 frontmatter 生成（见 docs/.vitepress/lib/notes.mjs）
     sidebar: buildSidebar(sections, collectNotes()),
+    sidebarMenuLabel: '板块目录',
 
     outline: {
       level: [2, 3],
