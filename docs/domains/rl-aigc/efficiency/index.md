@@ -7,7 +7,7 @@
 | [CGPO](./cgpo.md) | 哪些题值得采样？ |
 | DAPO（[Dynamic Sampling](./sara.md#refill)） | 如何保证每个 Batch 有足够的有效组？ |
 | [SARA](./sara.md) | 需要付出多少采样成本，才能判断一道题是否值得学习？ |
-| [Getting Space Right](./getting-space-right.md) | 如何根据模型已经掌握的能力，决定下一步学什么、什么时候回头补练？ |
+| [Getting Space Right](./getting-space-right.md#motivation) | 如何可靠地判断空间关系是否画对？如何根据能力之间的依赖关系，决定下一步学什么、什么时候回头补练？ |
 
 **学习效率**：有限的算力应该花在哪些样本上？
 
