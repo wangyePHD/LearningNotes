@@ -1,8 +1,44 @@
 # RL 训练效率专区
 
-::: tip 我们的 Insight
+## 我们的 Insight：RL 训练效率的两条主线 {#insight}
+
+::: tip 策略与数据协同演化（Policy–Data Co-Evolution）
 RL 训练不仅需要一个能够更新模型参数的优化器，还需要一个能够感知模型能力变化、动态提供训练数据的调度器。
+
+**训练数据不应该仅仅是 RL 训练过程的输入，也应该是训练过程的产物。**
 :::
+
+### 一、Rollout Efficiency：如何减少不必要的计算？
+
+Rollout 是 RL 训练中的主要计算瓶颈。传统做法是每道题都采满一个固定大小的 Group，比如 16 次或 32 次。但不是每道题都值得投入同样多的算力。
+
+| 干预时机 | 核心问题 | 代表工作 |
+|---|---|---|
+| Rollout 之前 | 能否利用历史反馈或预测模型，提前判断一道题值不值得采？ | [CGPO](./cgpo.md)、[PCL](https://arxiv.org/abs/2510.01135)、[图结构在线难度估计](./graph-structured-difficulty.md) |
+| Rollout 过程中 | 看完前几次结果，能否判断该停下来换题，还是继续探索？ | [SARA](./sara.md)、[NGU](./ngu.md) |
+| Rollout 之后 | 如何过滤无效组、补采新题，凑齐足够的有效组？ | [DAPO 的 Dynamic Sampling](./sara.md#refill) |
+
+采完再过滤，已经花掉的生成算力收不回来。越早做出可靠判断，能省下的算力就越多，但可用的证据也越少。
+
+### 二、Curriculum Efficiency：如何持续提供有学习价值的数据？
+
+RL 是一个渐进式学习过程。随着模型能力提升，原来的题目会逐渐变得简单。如果池子里已经没有合适的题，再好的采样策略也选不出来。**初始题库应该是种子池（Seed Pool），而不是整个训练过程中固定不变的任务空间。**
+
+| 层次 | 核心问题 | 代表工作 |
+|---|---|---|
+| 动态选题 | 当前模型最应该学习哪些已有任务？ | [CGPO](./cgpo.md) |
+| 能力调度 | 模型已经掌握了什么，下一步应该学什么，什么时候需要回头补练？ | [Getting Space Right](./getting-space-right.md) |
+| 动态出题 | 当已有题库逐渐饱和，如何根据模型暴露的能力缺口创造新任务？ | [AutoEnvScaling](./autoenvscaling.md)、[CASE](./case.md) |
+
+### 两条主线指向同一个目标
+
+**Rollout Efficiency 关注减少无效计算，Curriculum Efficiency 关注增加有效学习。** 我们关心的是每一份算力能换来多少能力提升：
+
+$$
+\text{RL Efficiency} = \frac{\text{Capability Gain}}{\text{Computational Cost}}
+$$
+
+以后读一篇新论文，先问一句：**它是在降低分母的计算成本，提高分子的能力增益，还是同时解决这两个问题？**
 
 ## 导读：每篇工作在解决什么问题？ {#reading-guide}
 
