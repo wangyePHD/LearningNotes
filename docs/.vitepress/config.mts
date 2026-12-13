@@ -31,6 +31,7 @@ const sections = [
     title: 'AIGC 强化学习后训练',
     overview: '专区概览与收录标准',
     subgroups: {
+      'efficiency': 'RL 训练效率专区',
       'preference-model': '偏好模型子专题',
       'reward-hacking': 'Reward Hacking 子专题',
       'dpo': 'DPO 子专题',
@@ -122,6 +123,7 @@ export default defineConfig({
           { text: '语言与推理 (LLM & Reasoning)', link: '/domains/llm/' },
           { text: '多模态与语音 (Multimodal)', link: '/domains/multimodal/' },
           { text: 'AIGC 强化学习 (RL for AIGC)', link: '/domains/rl-aigc/' },
+          { text: 'RL 训练效率专区', link: '/domains/rl-aigc/efficiency/' },
           { text: 'OPD 子专题', link: '/domains/rl-aigc/opd/' },
           { text: '智能体与工具编排 (Agent Systems)', link: '/domains/agent/' },
           { text: 'RSI：递归自我改进', link: '/domains/rsi/' },

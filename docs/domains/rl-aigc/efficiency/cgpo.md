@@ -2,12 +2,12 @@
 type: paper
 tags: ['T2I', 'Diffusion', 'RL', 'GRPO', 'Data-centric', 'Efficiency']
 status: reading
-group: '算法篇'
+group: '第一梯队 · 优先精读'
 summary: '利用训练过程中自然产生的组内 Reward 方差，动态识别当前值得学习的 Prompt，并提高它们后续被采样的概率。'
 models: ['CGPO', 'Flow-GRPO', 'SD3.5-Medium']
 ---
 
-# CGPO：模型现在最值得学哪些题？
+# 01 · CGPO：模型现在最值得学哪些题？
 
 [Curriculum Group Policy Optimization: Adaptive Sampling for Unleashing the Potential of Text-to-Image Generation](https://arxiv.org/pdf/2605.17807v1) · CVPR 2026
 

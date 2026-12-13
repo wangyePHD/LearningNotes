@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { withBase } from 'vitepress'
 import { data as notes } from '../data/notes.data.ts'
-import { GROUP_ORDER } from '../lib/groups.mjs'
+import { GROUP_ORDER, compareGroupNotes } from '../lib/groups.mjs'
 
 // 列出某个目录下的笔记（只含直接子文件；子专题由各自的索引页列出）。
 // 笔记有 group 字段时按主题分组，顺序取自 GROUP_ORDER；groups 属性可以显式覆盖。
@@ -12,7 +12,7 @@ const props = defineProps({
   groups: { type: Array, default: () => [] }
 })
 
-const items = computed(() => notes.filter(n => n.dir === props.folder))
+const items = computed(() => notes.filter(n => n.dir === props.folder).sort(compareGroupNotes))
 
 const sections = computed(() => {
   const order = props.groups.length

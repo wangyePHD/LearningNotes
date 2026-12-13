@@ -5,6 +5,15 @@ export const GROUP_ORDER = {
   'domains/vision': ['基模精读', '可控生成与训练方法', '训练配方与总览'],
   'domains/vision/image-rl-posttraining': ['算法篇', '模型 RL 篇'],
   'domains/rl-aigc': ['阅读主线与总览', '奖励体系与复合奖励', '前向无似然优化'],
+  'domains/rl-aigc/efficiency': ['第一梯队 · 优先精读', '第二梯队 · 完善框架', '第三梯队 · 补充方法'],
   'domains/rl-aigc/reward-hacking': ['阅读主线与总览', '多样性与塌缩防御', '机理诊断'],
   'domains/rl-aigc/opd': ['综述与总览', '代码精读', '方法与变体'],
+}
+
+// 仅在专区内按标题编号阅读，避免补写精读笔记后打乱上一篇 / 下一篇。
+export function compareGroupNotes(a, b) {
+  if (a.dir === 'domains/rl-aigc/efficiency' && b.dir === a.dir) {
+    return a.title.localeCompare(b.title, 'zh-CN', { numeric: true })
+  }
+  return b.date.localeCompare(a.date) || a.title.localeCompare(b.title, 'zh-CN')
 }

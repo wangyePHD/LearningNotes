@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, join, relative, resolve, sep } from 'node:path'
 import { execSync } from 'node:child_process'
 import { TAG_VOCAB, TYPE_LABEL, STATUS_LABEL } from './tags.mjs'
-import { GROUP_ORDER } from './groups.mjs'
+import { GROUP_ORDER, compareGroupNotes } from './groups.mjs'
 
 // VitePress 从仓库根目录启动（npm run dev / build），所以以 cwd 为基准找 docs/。
 export const DOCS_ROOT = resolve(process.cwd(), 'docs')
@@ -189,17 +189,16 @@ export function collectNotes() {
 // 没写 group 的笔记直接排在板块概览之后。subgroups 是子专题（各自有索引页），
 // 默认收起，只在当前页落在其中时由 VitePress 自动展开，避免长板块侧边栏过长。
 export function buildSidebar(sections, notes) {
-  const byDate = (a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title, 'zh-CN')
   const toItem = n => ({ text: n.title, link: n.url })
 
   const withGroups = (list, dir) => {
     const order = [...new Set([...(GROUP_ORDER[dir] ?? []), ...list.map(n => n.group).filter(Boolean)])]
-    const ungrouped = list.filter(n => !n.group).sort(byDate).map(toItem)
+    const ungrouped = list.filter(n => !n.group).sort(compareGroupNotes).map(toItem)
     const groups = order
       .map(name => ({
         text: name,
         collapsed: false,
-        items: list.filter(n => n.group === name).sort(byDate).map(toItem),
+        items: list.filter(n => n.group === name).sort(compareGroupNotes).map(toItem),
       }))
       .filter(group => group.items.length)
     return [...ungrouped, ...groups]
