@@ -1,7 +1,7 @@
 ---
 type: paper
 tags: ['RL', 'T2I', 'GRPO', 'Efficiency']
-status: draft
+status: reading
 group: '第一梯队 · 优先精读'
 summary: '预定义 13 个空间能力节点及其依赖关系，根据掌握度解锁、复查和补练。'
 ---
