@@ -1,7 +1,7 @@
 ---
 type: paper
 tags: ['RL', 'LLM', 'Efficiency', 'Data-centric']
-status: draft
+status: reading
 group: '第一梯队 · 优先精读'
 summary: '让相关题目共享 Rollout 反馈，缓解新题没有历史、旧题的历史已经过时这两个问题。'
 ---
