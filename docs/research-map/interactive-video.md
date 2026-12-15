@@ -24,11 +24,24 @@ const routes = [
 
 # 实时可交互视频生成
 
-[← 全局脑图](./)　/　[视频生成笔记](/domains/video/)
+[← 全局脑图](./)　/　[12 篇论文与 6 个创业产品](#radar)　/　[视频生成笔记](/domains/video/)
 
 **视频正在播放，用户现在改变输入，下一段画面会怎样变化？** 点击分支看研究问题和代表工作，点击中心看六条路线共用的技术。
 
 <ResearchMindMap id="map" center="流式视频生成" caption="共同技术" target="#streaming" :branches="routes" />
+
+## 六条路线：近期论文与创业产品 {#radar}
+
+检索截至 2026-12-15。每条路线选两篇本次检索到的近期工作，日期为 arXiv 首次提交月日（均为 2026 年）。产品按官方公开资料列出，供对照交互方式，不代表采用左侧论文的方法。运动控制优先选明确支持在线控制的工作，双工方向包含一篇评测。
+
+| 路线 | 两篇近期论文 | 创业团队与产品 |
+| --- | --- | --- |
+| [文本交互](#text) | 11/30 [Semantic Forcing](https://arxiv.org/abs/2611.41909)：用语言模型规划连续指令之间的过渡。<br>11/24 [Residual Guidance](https://arxiv.org/abs/2611.32820)：换词后纠正模型沿用旧画面的倾向。 | [PixVerse R2](https://pixverse.ai/en/model/pixverse-r2) · 官方演示。生成不中断时，用文字改变正在发生的事件。 |
+| [运动控制](#motion) | 08/26 [4DStreamCtrl](https://arxiv.org/abs/2608.25479)：在线控制物体和相机的三维运动。<br>08/12 [LiveAnimate](https://arxiv.org/abs/2608.11745)：用连续姿态驱动人物，姿势重现时找回历史外观。 | [Viggle LIVE](https://viggle.ai/viggle-live) · 直播工具。摄像头捕捉表情和身体动作，实时驱动角色，对应人体姿态分支。 |
+| [可交互世界](#world) | 12/05 [TeleServe](https://arxiv.org/abs/2612.08979)：缩短用户操作到画面响应的等待。<br>12/03 [Reflex](https://arxiv.org/abs/2612.05223)：多会话下兼顾启动、卡顿和动作延迟。两篇均研究推理服务。 | [Overworld · Waypoint 2](https://over.world/) · PC 本地或串流。由文字或图片进入可探索环境，再用操作控制视角。 |
+| [实时渲染](#render) | 12/08 [F²Edit](https://arxiv.org/abs/2612.13358)：用稀疏注意力加速流式编辑。<br>12/07 [EdenLive](https://arxiv.org/abs/2612.11880)：由外部程序维护状态，模型渲染参考画面。 | [Decart · Lucy 2.6](https://decart.ai/publications/introducing-lucy-2-6) · 实时视频编辑 API。用提示词或参考图替换直播中的服饰、人物和商品。 |
+| [交互数字人](#avatar) | 12/11 [From Diffusion to Real Time](https://arxiv.org/abs/2612.18661)：将扩散模型生成的说话视频蒸馏到小型自回归模型。<br>11/19 [AURA](https://arxiv.org/abs/2611.26540)：用短音频片段持续驱动人物画面。 | [HeyGen · LiveAvatar](https://www.heygen.com/blog/liveavatar-by-heygen) · 开发平台。可自带语音与对话逻辑，由平台输出同步人物视频。 |
+| [全双工视听](#duplex) | 12/07 [AV-DuplexBench](https://arxiv.org/abs/2612.11004)：评测说话或沉默时，哪些视听信号应该改变回应。<br>11/11 [Duo](https://arxiv.org/abs/2611.15131)：持续感知用户，分开建模意图决策和音视频生成。 | [Tavus · Griffin-Lite](https://www.tavus.io/griffin) · 限量研究预览。角色说话时仍观察用户，决定继续、暂停或让话，并生成声音与视频。 |
 
 ## 文本交互生成 {#text}
 
