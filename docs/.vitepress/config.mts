@@ -5,6 +5,7 @@ import { researchRoute } from './lib/research-direction.mjs'
 
 // 板块结构：侧边栏的标题与概览页文字。笔记条目由 frontmatter 自动生成，这里不用手动登记。
 const sections = [
+  { dir: 'research-map', title: '科研地图', overview: '全局脑图' },
   { dir: 'domains/video', title: '视频生成与理解', overview: '领域概览与路线图' },
   {
     dir: 'domains/vision',
@@ -118,6 +119,7 @@ export default defineConfig({
       {
         text: '研究领域',
         items: [
+          { text: '科研地图 · 全局脑图', link: '/research-map/' },
           { text: '视频模型 (Video Intelligence)', link: '/domains/video/' },
           { text: '图像与视觉 (CV & Image)', link: '/domains/vision/' },
           { text: '语言与推理 (LLM & Reasoning)', link: '/domains/llm/' },
