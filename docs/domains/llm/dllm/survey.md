@@ -243,7 +243,7 @@ def continuous_noise(x0, a_bar):
 | --- | --- |
 | [2.1 Bidirectional Transformer](#bidirectional-transformer) | 每个位置能看到哪些 Token？ |
 | [2.2 Block Diffusion](#block-diffusion) | 哪些位置一起去噪，哪些按顺序生成？ |
-| 2.3 Encoder-Decoder | 如何分开处理已知上下文与待生成内容？ |
+| [2.3 Encoder-Decoder](#encoder-decoder) | 如何分开处理已知上下文与待生成内容？ |
 | 2.4 Hybrid AR-Diffusion | 如何结合自回归与扩散解码？ |
 | 2.5 MoE | 如何扩大模型容量，同时控制每个 Token 的计算成本？ |
 
@@ -464,6 +464,265 @@ for _ in range(2):                       # 先写第一段，再写第二段
 ```
 
 `fill_once` 就是上图中**往下走一行**：一次可以填多个空，比如 `[M] [M] [M]` 变成「去 `[M]` 读书」。`encode_kv` 对应图中间的**向下箭头**：把写好的「我今天下午」算成可复用的 K、V。接下来只改第二段，第一段只读、不重算。
+
+### 2.3 Encoder-Decoder：谁保存历史，谁修改当前块？ {#encoder-decoder}
+
+这一节以 Google DeepMind 的 [DiffusionGemma Technical Report](https://arxiv.org/abs/2608.00146) 为例，重点看 §3.1、§3.2 和 Figure 4。先搞清楚三个问题：
+
+1. 为什么 DiffusionGemma 要把上下文编码和扩散生成分开？
+2. Encoder 和 Decoder 分别做什么？
+3. 它与上一节的 Block Diffusion 是什么关系？
+
+#### 一、先从一个简单的问题开始
+
+假设用户问：
+
+> Where is the cat?
+
+希望模型回答：
+
+> The cat is on the table.
+
+把问答放在一起，先分清哪些内容已经确定、哪些还需要生成：
+
+```text:no-line-numbers
+       已知的内容                 待生成的内容
+┌────────────────────┐   ┌─────────────────────────┐
+  Where is the cat?         The cat is on the table.
+└────────────────────┘   └─────────────────────────┘
+        Prompt                    Response
+```
+
+**既然用户的问题固定不变，模型每次修改回答时，还有必要把问题重新计算一遍吗？**
+
+我们希望问题只处理一次，回答可以反复修改，而且每次修改时都能参考问题。于是就有了下面的分工：
+
+```text:no-line-numbers
+       已知内容                  待生成内容
+          │                        │
+          ▼                        ▼
+     ┌─────────┐             ┌─────────┐
+     │ Encoder │── KV Cache ─▶│ Decoder │
+     └─────────┘             └─────────┘
+       处理一次                 反复去噪
+```
+
+#### 二、用一个完整的生成过程来理解
+
+**Step 1：Encoder 处理用户输入**
+
+```text:no-line-numbers
+       Where is the cat?
+               │
+               ▼
+         ┌───────────┐
+         │  Encoder  │
+         └─────┬─────┘
+               │
+               ▼
+           KV Cache
+```
+
+Encoder 把问题处理一遍，将各层的 K、V 保存下来。可以先把 KV Cache 理解为模型整理好的参考资料：Decoder 每轮都能查阅，不用每次从头整理。
+
+**Step 2：Decoder 开始生成回答**
+
+DiffusionGemma 使用第一章介绍的 **Uniform Diffusion**，所以起点不是一排 `[MASK]`，而是从词表里随机抽出的 Token。Google 把这一块正在去噪的内容称为 **Canvas（画布）**。
+
+```text:no-line-numbers
+每轮都参考同一份 KV Cache：Where is the cat?
+
+初始噪声    hot   tree   John   red   is    plant
+                          ↓
+第 1 轮     The   dog    is     on    a     chair
+                          ↓
+第 2 轮     The   cat    is     on    the   chair
+                          ↓
+第 3 轮     The   cat    is     on    the   table
+```
+
+盯住第二个词：`tree → dog → cat`。即使已经填入了一个合法的词 `dog`，下一轮仍然能修改它。最后一个词也从 `chair` 改成了 `table`。
+
+这几轮中，**问题的 KV Cache 没变，变化的是 Decoder 正在修改的回答**。当前 Canvas 内的各个位置可以相互参考，也都能读取用户的问题。
+
+这里用几个单词示意去噪过程，不是模型的实际采样记录。DiffusionGemma 实际使用的 Canvas 长度为 256 个 Token。
+
+#### 三、如果回答很长怎么办？
+
+这时就用到了上一节的 Block Diffusion。为了看清每一轮哪些内容会变成历史，下面用一句话代表一块，实际分块不要求和句号对齐。
+
+```text:no-line-numbers
+Prompt       Where is the cat?
+Block 1      The cat is on the table.
+Block 2      It is sleeping quietly.
+Block 3      The table is near the window.
+```
+
+**第一轮：生成 Block 1。** 此时缓存里只有用户的问题。
+
+```text:no-line-numbers
+Encoder Cache:
+[Where is the cat?]
+
+Decoder:
+[随机 Token] → [The cat is on the table.]
+```
+
+**第二轮：生成 Block 2。** 第一句已经写完，不再修改。Encoder 只需编码新写好的第一句，把它的 K、V 追加到原来的缓存中。
+
+```text:no-line-numbers
+Encoder Cache:
+[Where is the cat?]
+[The cat is on the table.]
+
+Decoder:
+[随机 Token] → [It is sleeping quietly.]
+```
+
+**第三轮：生成 Block 3。** 现在问题和前两句回答都可以作为参考。
+
+```text:no-line-numbers
+Encoder Cache:
+[Where is the cat?]
+[The cat is on the table.]
+[It is sleeping quietly.]
+
+Decoder:
+[随机 Token] → [The table is near the window.]
+```
+
+**Decoder 刚刚写完的内容，会变成下一轮 Encoder 保存的历史。** 因此，缓存只是在同一块的去噪过程中保持不变；每写完一块，缓存就会增长。
+
+```text:no-line-numbers
+                  Prompt
+                     │
+                     ▼
+              ┌─────────────┐
+          ┌──▶│   Encoder   │
+          │   └──────┬──────┘
+          │          │
+          │       KV Cache
+          │          │
+          │          ▼
+          │   ┌─────────────┐
+          │   │   Decoder   │◀──── Random Tokens
+          │   │  迭代去噪    │
+          │   └──────┬──────┘
+          │          │
+          │     Clean Block
+          │          │
+          └──────────┘
+```
+
+#### 四、对照 DiffusionGemma 的论文原图
+
+![DiffusionGemma 图 4：左侧编码问题，中间和右侧循环去噪，顶部红线将定稿后的 Canvas 送回 Encoder](./assets/diffusiongemma-fig4.png)
+
+*来源：Google DeepMind，[DiffusionGemma Technical Report，Figure 4](https://arxiv.org/html/2608.00146v1#S3.F4)，[PDF 第 7 页](https://arxiv.org/pdf/2608.00146#page=7)。*
+
+**① Context Encoding：上下文编码**
+
+从左下角的 `Where is the cat?` 开始，沿箭头向上读：
+
+```text:no-line-numbers
+     Where is the cat?
+             ↓
+          Encoder
+      Causal Attention
+             ↓
+         Encoder KV
+```
+
+Encoder 使用**因果注意力**。新增一句回答时，旧问题看不到后来的回答，所以旧问题的计算结果不会改变。这样只需追加新内容的 KV，不必重算全部历史。
+
+**② Denoising Loop：循环去噪**
+
+看中间的蓝色 Decoder 和右边的黄色循环。Decoder 有两种读取信息的方式：
+
+```text:no-line-numbers
+             ┌───────────────────────────┐
+Encoder KV ─▶│      Cross Attention      │
+             │  Bidirectional Attention  │
+             └─────────────▲─────────────┘
+                           │
+                      Noisy Canvas
+```
+
+假如当前回答还是 `The cat is on the chair`，模型要判断最后一个词是否需要修改：
+
+| Attention | 读取哪里？ | 在这个例子中能参考什么？ |
+| --- | --- | --- |
+| Cross Attention（交叉注意力） | Encoder 保存的历史 KV | 用户问的 `Where is the cat?` |
+| Bidirectional Attention（双向注意力） | 当前 Canvas 内的各个位置 | 草稿中的 `The cat is on the` 等内容 |
+
+图中的 Self-conditioning 表示上一轮的预测信息也会提供给下一轮去噪。
+
+**③ Encode & Append：重新编码并追加**
+
+最后顺着顶部的**红色箭头**从右往左看。它把 Decoder 已经定稿的内容送回 Encoder：
+
+```text:no-line-numbers
+Decoder 写完一块 → Encoder 编码定稿 → 追加 KV → 开始下一块
+```
+
+黄色循环在**同一块里反复修改**，红色箭头则在**一块写完后更新历史**。这正是前面两个例子分别演示的过程。
+
+#### 五、为什么它和传统 Encoder-Decoder 恰好反过来？
+
+以 T5 为例，传统 Encoder 让输入中的词相互参考，Decoder 从左到右逐词生成。DiffusionGemma 把这两种注意力的分工反了过来。技术报告 §3.1 称之为 **Architectural Inversion（架构反转）**。
+
+| | 传统 Encoder-Decoder（如 T5） | DiffusionGemma |
+| --- | --- | --- |
+| Encoder 自注意力 | 双向，理解完整输入 | 因果，维护持续增长的历史 |
+| Decoder 自注意力 | 因果，预测下一个词 | 当前 Canvas 内双向，恢复带噪内容 |
+| 生成顺序 | 逐 Token | 逐 Block，块内并行去噪 |
+
+为什么反过来？Encoder 需要**追加新内容而不改动旧历史**，所以用因果注意力。Decoder 需要**让同一块里的词相互参考、一起修改**，所以用双向注意力。
+
+#### 六、Encoder 和 Decoder 是两个独立的模型吗？
+
+**不是。DiffusionGemma 中的 Encoder 和 Decoder 共享 Transformer 主干权重。** 图中画了两个框，是为了区分两种计算角色，并不是把两个 26B 模型拼成 52B。
+
+```text:no-line-numbers
+             Shared Transformer
+                共享主干权重
+                     │
+          ┌──────────┴──────────┐
+          ▼                     ▼
+     Encoder Mode          Decoder Mode
+    Causal Attention     Bidirectional Attention
+        更新缓存             当前块去噪
+```
+
+DiffusionGemma 从已有的 Gemma 4 自回归模型出发进行适配训练，而不是完全从头训练。
+
+#### 七、和上一节 Block Diffusion 到底是什么关系？
+
+**2.1、2.2、2.3 不是三种互斥架构。** 它们从三个角度描述同一个生成过程：
+
+| 章节 | 关注的问题 | DiffusionGemma 的选择 |
+| --- | --- | --- |
+| [2.1 Attention](#bidirectional-transformer) | 谁能看到谁？ | 历史采用因果注意力，当前块内部双向可见，并能读取历史 KV。 |
+| [2.2 Block Diffusion](#block-diffusion) | 按什么顺序生成？ | 先写完 Block 1，再写 Block 2；块内并行去噪。 |
+| 2.3 Encoder-Decoder | 谁负责哪部分计算？ | Encoder 维护历史，Decoder 修改当前块，两者共享主干权重。 |
+
+```text:no-line-numbers
+                   Encoder
+         ┌──────────────────────┐
+         │ Prompt │ Block 1     │
+         └──────────────────────┘
+                      │
+                   KV Cache
+                      │
+                      ▼
+                   Decoder
+              ┌─────────────┐
+              │   Block 2   │
+              │  并行去噪    │
+              └─────────────┘
+```
+
+Block Diffusion 并不要求显式划分 Encoder 和 Decoder。[BD3-LM](https://arxiv.org/pdf/2503.09573#page=4) 可以用单个 Transformer 配合特殊的 Attention Mask 来实现。DiffusionGemma 则把历史编码和当前块去噪分成两个计算角色。
 
 ## 03. Training {#training}
 
