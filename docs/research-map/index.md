@@ -10,6 +10,7 @@ import ResearchMindMap from '../.vitepress/components/ResearchMindMap.vue'
 
 const directions = [
   { title: 'LLM', hint: '语言、推理与决策', href: '/domains/llm/' },
+  { title: 'dLLM', hint: '扩散语言模型', href: '/domains/llm/dllm/' },
   { title: 'UMM', hint: '统一理解与生成', href: '/domains/multimodal/' },
   { title: '后训练', hint: '奖励、对齐与效率', href: '/domains/rl-aigc/' },
   { title: '视频生成', hint: '动态视觉建模', href: '/domains/video/' },

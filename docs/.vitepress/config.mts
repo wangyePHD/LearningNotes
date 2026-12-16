@@ -23,6 +23,7 @@ const sections = [
     title: '语言模型与推理思考',
     overview: '领域概览与路线图',
     subgroups: {
+      'dllm': '扩散语言模型（dLLM）',
       'rlhf-book': 'RLHF Book 精读',
     },
   },
@@ -123,6 +124,7 @@ export default defineConfig({
           { text: '视频模型 (Video Intelligence)', link: '/domains/video/' },
           { text: '图像与视觉 (CV & Image)', link: '/domains/vision/' },
           { text: '语言与推理 (LLM & Reasoning)', link: '/domains/llm/' },
+          { text: '扩散语言模型（dLLM）', link: '/domains/llm/dllm/' },
           { text: '多模态与语音 (Multimodal)', link: '/domains/multimodal/' },
           { text: 'AIGC 强化学习 (RL for AIGC)', link: '/domains/rl-aigc/' },
           { text: 'RL 训练效率专区', link: '/domains/rl-aigc/efficiency/' },
