@@ -244,7 +244,7 @@ def continuous_noise(x0, a_bar):
 | [2.1 Bidirectional Transformer](#bidirectional-transformer) | 每个位置能看到哪些 Token？ |
 | [2.2 Block Diffusion](#block-diffusion) | 哪些位置一起去噪，哪些按顺序生成？ |
 | [2.3 Encoder-Decoder](#encoder-decoder) | 如何分开处理已知上下文与待生成内容？ |
-| 2.4 Hybrid AR-Diffusion | 如何结合自回归与扩散解码？ |
+| [2.4 Hybrid AR-Diffusion](#hybrid-ar-diffusion) | 如何结合自回归与扩散解码？ |
 | 2.5 MoE | 如何扩大模型容量，同时控制每个 Token 的计算成本？ |
 
 ### 2.1 Bidirectional Transformer：填空时，能不能看右边？ {#bidirectional-transformer}
@@ -723,6 +723,190 @@ DiffusionGemma 从已有的 Gemma 4 自回归模型出发进行适配训练，�
 ```
 
 Block Diffusion 并不要求显式划分 Encoder 和 Decoder。[BD3-LM](https://arxiv.org/pdf/2503.09573#page=4) 可以用单个 Transformer 配合特殊的 Attention Mask 来实现。DiffusionGemma 则把历史编码和当前块去噪分成两个计算角色。
+
+### 2.4 Hybrid AR-Diffusion：扩散起草，AR 验证 {#hybrid-ar-diffusion}
+
+这一节以 NVIDIA 的 **Nemotron-Labs-Diffusion** 为例。它让同一个模型既能用 Diffusion 并行起草，又能切换到 AR 模式检查草稿。这叫 **Self-Speculative Decoding（自推测解码）**。
+
+[技术报告：A Tri-Mode Language Model Unifying Autoregressive, Diffusion, and Self-Speculation Decoding](https://d1qx31qr3h6wln.cloudfront.net/publications/Nemotron_Diffusion_Tech_Report.pdf?VersionId=1tm4XZATEzGV7cs51XAf.xmWupU20vYW) · [官方代码](https://github.com/NVlabs/Nemotron-Labs-Diffusion) · [8B 权重](https://huggingface.co/nvidia/Nemotron-Labs-Diffusion-8B)
+
+#### 一、为什么已经有 Diffusion，还需要 AR？
+
+沿用 2.2 的例子。我们想生成「我今天下午去学校读书」，把它看成 6 个 Token。
+
+```text:no-line-numbers
+逐词 AR                         扩散去噪（示意）
+我                              [M] [M]  [M]  [M] [M]  [M]
+我 今天                          我  [M]  下午 [M] 学校 [M]
+我 今天 下午                     我  今天 下午 去  学校 读书
+我 今天 下午 去
+我 今天 下午 去 学校
+我 今天 下午 去 学校 读书
+```
+
+AR 预测「读书」时，已经知道前面选定的是「去学校」。Diffusion 可以在同一轮给多个位置打分，但如果「学校」和「读书」是同时采样出来的，后一个位置就不能直接拿前一个位置**刚选出的结果**当条件。它可以在下一轮继续修正。
+
+假设 Diffusion 起草的是「我今天下午去学校**吃饭**」，而 AR 在相同前文下会选「**读书**」。两句话都通顺。这里要检查的不是「吃饭」合不合语法，而是：**如果让 AR 自己往下写，它会不会也选这个词？**
+
+这就引出了一个问题：如果 AR 还得逐个词重写一遍，起草到底省了什么？
+
+#### 二、AR 为什么生成要串行，验证却可以并行？ {#ar-generation-vs-verification}
+
+先只给模型一个「我」。要知道「我今天」后面接什么，必须先有「今天」。而「今天」恰好是模型上一次计算的结果。
+
+```text:no-line-numbers
+Forward 1   我                     → 今天
+Forward 2   我 今天                → 下午
+Forward 3   我 今天 下午           → 去
+Forward 4   我 今天 下午 去        → 学校
+Forward 5   我 今天 下午 去 学校   → 读书
+```
+
+**AR 的串行限制来自下一轮输入还没有确定，而不是 Transformer 不能并行计算。** KV Cache 可以省掉重算前文的成本，但不能提前告诉我们这次会选哪个词。
+
+现在换个条件：有人已经给了我们一份草稿「今天 下午 去 学校 读书」。这样五行的输入就都凑齐了。把它们重叠的前缀合在一起，一次送进模型：
+
+```text:no-line-numbers
+输入位置       0      1      2      3      4
+输入           我     今天   下午    去     学校
+               ↓      ↓      ↓      ↓      ↓
+             同一次 Transformer 前向（因果注意力）
+               ↓      ↓      ↓      ↓      ↓
+预测下一个词   今天   下午    去     学校   读书
+对照草稿       今天   下午    去     学校   读书
+```
+
+**为什么不是偷看答案？** 看第 1 列的「今天」。它要预测「下午」，虽然「下午」就在输入的下一列，但因果注意力只允许这一列看到「我 今天」。这和上面单独执行 Forward 2 时看到的内容完全一样。其他位置同理。
+
+#### 三、从 PyTorch 代码看，区别在哪里？
+
+下面两段伪代码用同一个 AR 模型、同一套因果注意力，都用 `argmax` 做贪心选择。`ids(...)` 表示把示例中的词转换为形状 `[1, 词数]` 的 Token ID 张量。为了看清输入依赖，先省略 KV Cache。
+
+**生成：每次只拿最后一列，拼回去再算。**
+
+```python
+input_ids = ids('我')                         # [1, 1]
+
+for _ in range(5):
+    logits = model(input_ids).logits          # [1, 当前长度, 词表大小]
+    next_id = logits[:, -1, :].argmax(dim=-1, keepdim=True)
+    input_ids = torch.cat([input_ids, next_id], dim=1)
+```
+
+关键是最后一行。第一次 `next_id` 是「今天」，拼接后才有第二次需要的「我 今天」。为什么只取 `-1`？因为前面位置预测的词已经写进了输入，只有最后一个位置预测的是还没写出来的新词。
+
+**验证：用草稿补齐输入，一次拿到所有待验证位置的预测。**
+
+```python
+prefix = ids('我')                           # [1, 1]
+draft = ids('今天', '下午', '去', '学校', '读书')  # [1, 5]
+
+# 输入：我 今天 下午 去 学校。最后一个词「读书」只用来对答案。
+input_ids = torch.cat([prefix, draft[:, :-1]], dim=1)
+logits = model(input_ids).logits              # [1, 5, vocab_size]
+pred_ids = logits.argmax(dim=-1)              # [1, 5]
+matches = pred_ids == draft                   # [True, True, True, True, True]
+```
+
+为什么去掉草稿最后一个词？因为输入「学校」对应的输出已经在预测「读书」。再把「读书」喂进去，最后一列就会预测它**后面**的词了。
+
+| | 普通生成 | 验证已有草稿 |
+| --- | --- | --- |
+| 下一步输入从哪来？ | 等上一步预测完 | 从草稿直接取得 |
+| 取哪些 logits？ | 每次只取最后一列 | 一次取出所有待验证列 |
+| 本例 AR 前向次数 | 5 次 | 1 次，不计起草成本 |
+| 因果注意力 | 保持不变 | 保持不变 |
+
+这里前缀「我」刚好只有一个 Token。如果前缀更长，例如「我 今天」，就从前缀的最后一列开始取：`logits[:, prefix.shape[1] - 1:, :]`。这样第一个预测才会对齐草稿里的「下午」。
+
+这和 AR 训练可以并行的道理相同：训练时有真实序列，验证时有候选序列，普通生成时两者都没有。
+
+#### 四、走完一轮 Draft → Verify：遇到不一致怎么办？
+
+现在已经写到「我 今天」。Diffusion 并行起草接下来的四个词，AR 用一次前向验证。下面仍以**贪心、单条草稿**为例。
+
+```text:no-line-numbers
+已知前文       我 今天
+扩散草稿               下午    去    学校    吃饭
+AR 预测                下午    去    学校    读书
+比较                    ✓      ✓      ✓      ✗
+```
+
+前三个词一致，直接接受。第四个词不同，用 AR 选的「读书」替换「吃饭」。这一轮就得到「我 今天 下午 去 学校 读书」。是否真的更快，还得把生成草稿的时间算进去。
+
+**如果中间就错了，后面碰巧匹配的词还能接受吗？**
+
+```text:no-line-numbers
+扩散草稿       下午    回    学校    读书
+AR 预测        下午    去    学校    读书
+比较            ✓      ✗      ✓      ✓
+本轮提交       下午    去    ──      ──
+```
+
+只看「学校」这一列，就能看出问题：
+
+```text:no-line-numbers
+刚才验证时实际看到的前文：我 今天 下午 回  → 学校
+改正后真正需要验证的前文：我 今天 下午 去  → ？
+```
+
+「回」改成「去」之后，后面的预测条件变了。刚才的验证并没有回答第二行的问题。所以**打分可以并行，接受却要从左到右，只能保留第一个分歧之前连续匹配的草稿**。在分歧处补上 AR 的选择，再从新前文继续。
+
+#### 五、对照 NVIDIA 的三模式架构图
+
+![NVIDIA Nemotron-Labs-Diffusion 官方三模式示意图：蓝色逐词生成，橙色并行起草，绿色由同一模型起草并验证](./assets/nemotron-tri-mode.png)
+
+*来源：[NVIDIA Nemotron-Labs-Diffusion 官方项目](https://github.com/NVlabs/Nemotron-Labs-Diffusion)。*
+
+先看上面两个框，再看下面的绿色框。绿色框的两步，正是上面两个模式各做一次自己擅长的事。
+
+| 图中区域 | 模式 | 对应刚才的例子 |
+| --- | --- | --- |
+| 蓝色 | AR Mode | 使用因果注意力，逐词生成「下午 → 去 → 学校 → 读书」。 |
+| 橙色 | Diffusion Mode | 在当前块内并行预测，通过去噪得到一段候选，也可以直接用这个模式生成。 |
+| 绿色 | Self-Speculation Mode | 先用橙色模式起草，再用蓝色模式并行验证，接受匹配的前缀。 |
+
+原图还标出了不同的部署场景：高并发时，AR 可以同时处理多个请求；低并发时，自推测可以利用空余算力，加速单个请求。具体收益取决于草稿成本和每轮能接受多少词。
+
+#### 六、为什么叫 Self-Speculation？一个模型怎么做两件事？
+
+经典的[推测解码（Speculative Decoding）](https://arxiv.org/abs/2211.17192)通常让小模型快速写草稿，再交给大模型验证。NVIDIA 这里的 **Self** 指的是同一个模型能切换角色，自己起草，自己验证。
+
+```text:no-line-numbers
+                共享 Transformer 主干
+                         │
+             ┌───────────┴───────────┐
+             ▼                       ▼
+       Diffusion Mode             AR Mode
+       块内双向注意力              因果注意力
+             │                       │
+             └──── 候选草稿 ────────▶ 验证
+```
+
+回到 [2.1 的 Attention Mask](#bidirectional-transformer)。起草时，当前块里的位置可以相互参考；验证时，必须挡住每个位置右边的候选词，否则模型就能抄答案。Nemotron-Labs-Diffusion 经过专门训练，同一套主干能在推理时切换这两种注意力模式，还能共享已确认历史的 KV Cache。普通 GPT 并不会因为换了一张 Attention Mask 就自动获得扩散生成能力。
+
+#### 七、这和 DiffusionGemma 的分工有什么不同？
+
+两者都共享 Transformer 主干。区分它们时，最有用的问题是：**因果注意力在这里负责什么？**
+
+| | [DiffusionGemma](#encoder-decoder) | Nemotron 自推测模式 |
+| --- | --- | --- |
+| 因果计算 | 编码已确定的历史，维护 KV Cache | 对草稿逐位置给出下一词预测，检查候选 |
+| 扩散计算 | 反复修改当前 Canvas，得到定稿 | 并行提出一段候选草稿 |
+| 关键动作 | Encode & Append：定稿后写入历史 | Draft & Verify：起草后检查能接受多少 |
+
+前者讨论历史和当前块怎么分工，后者讨论候选怎么提出、由谁把关。它们不是互斥的设计。
+
+#### 八、对 SVG 生成的启发
+
+```xml
+<path d="..." fill="..." stroke="..."/>
+<path d="..." fill="..." stroke="..."/>
+```
+
+SVG 中的标签和属性名反复出现。一个值得验证的问题是：**这些规律能不能让扩散草稿连续匹配更多 Token？** 还要看第一个分歧出现在什么位置。如果较早就在路径坐标处分歧，后面的 `fill` 和 `stroke` 即使猜对了，这一轮也不能直接接受。
+
+AR 验证检查的是候选是否符合 AR 模型的预测。SVG 能否解析、渲染结果是否正确，仍要分别用程序和视觉反馈检查。
 
 ## 03. Training {#training}
 
