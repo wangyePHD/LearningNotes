@@ -1109,7 +1109,7 @@ Token D               ●                   ●
 | 小节 | 核心问题 |
 | --- | --- |
 | [3.1 Training from Scratch](#training-from-scratch) | 如何从普通文本开始训练一个扩散语言模型？ |
-| 3.2 AR-to-Diffusion | 如何将已有的 AR 模型转换为 dLLM？ |
+| [3.2 AR-to-Diffusion](#ar-to-diffusion) | 如何将已有的 AR 模型转换为 dLLM？ |
 | 3.3 Noise Schedule | 训练时应该给文本加多少噪声？ |
 | 3.4 Training Objective | 为什么只在 Mask 位置计算损失，还要乘上时间权重？ |
 | 3.5 Block Diffusion Training | 如何并行训练多个块，又不泄漏答案？ |
@@ -1398,6 +1398,260 @@ LLaDA 直接监督（示例）  ■ □ ■ □ □ ■ □ ■
 **没有直接打分，不等于没有参与学习。** 回到「我 `[M]` 下午 `[M]` 学校 `[M]`」，模型正是借助可见的「下午」「学校」去猜空位。空位的损失也能通过注意力传回这些上下文位置。
 
 这就留下了 3.6 要研究的问题：在相同计算预算下，能不能让更多位置提供有效监督？
+
+### 3.2 AR-to-Diffusion：如何让已有的 AR 模型学会扩散生成？ {#ar-to-diffusion}
+
+这一节以 **Dream 7B** 为例，重点看它如何保留 AR 模型熟悉的预测位置，同时让每个位置都能参考右侧上下文。
+
+| 代表工作 | 重点看什么？ |
+| --- | --- |
+| [DiffuLLaMA](https://arxiv.org/abs/2410.17891) | 如何把预训练好的 GPT、LLaMA 转换为扩散模型？ |
+| [Dream 7B](https://arxiv.org/abs/2508.15487) | 如何保留 AR 模型原来的预测位置关系？ |
+| [Stable-DiffCoder](https://arxiv.org/abs/2601.15892) | 如何稳定地将 AR 代码模型适配到分块扩散？ |
+| [DiffusionGemma](https://arxiv.org/abs/2608.00146) | 如何从已有的多模态 AR 模型出发，学习整块去噪？ |
+
+#### 一、为什么要从 AR 模型出发？
+
+[上一节](#training-from-scratch)的 LLaDA 8B 从随机初始化开始，在 2.3T 个 Token 上进行扩散预训练，花费约 13 万 H800 GPU 小时。但 Qwen、LLaMA、Gemma 等 AR 模型已经学过语言、世界知识、数学和编程。
+
+**如果想改变的只是模型写出答案的方式，有必要让它从头再学一遍这些知识吗？**
+
+```text:no-line-numbers
+从零训练                         AR-to-Diffusion
+随机初始化                       加载预训练 AR 模型
+    ↓                                ↓
+学习语言知识和去噪任务             调整注意力和预测目标
+    ↓                                ↓
+扩散语言模型                     继续训练，适应去噪任务
+                                     ↓
+                                 扩散语言模型
+```
+
+右边这条路线希望保留已有能力，让模型从「接着往下写」学会「参考整段带噪文本，恢复缺失的词」。难点在于，改变生成方式也会改变原来学到的参数所接收的信息。
+
+#### 二、哪些权重可以直接复用？
+
+把两个采用相同 Transformer 主干的模型并排放在一起。为了突出差异，图里省略残差连接。
+
+```text:no-line-numbers
+       AR Transformer             Masked Diffusion Transformer
+         干净文本                         带噪文本
+            ↓                               ↓
+      Token Embedding                 Token Embedding
+            ↓                               ↓
+     ┌──────────────────┐            ┌──────────────────┐
+     │     RMSNorm      │            │     RMSNorm      │
+     │ Causal Attention │            │  Full Attention  │
+     │     RMSNorm      │            │     RMSNorm      │
+     │       FFN        │            │       FFN        │
+     └──────────────────┘            └──────────────────┘
+            ↓                               ↓
+         LM Head                         LM Head
+            ↓                               ↓
+          Logits                          Logits
+```
+
+如果词表和参数形状兼容，Token Embedding、Q/K/V 投影、输出投影、FFN、RMSNorm 和 LM Head 都可以用原有权重初始化。**能加载这些权重，不代表模型已经会去噪。** 还要处理两个问题：每个位置能看到什么，以及它负责预测哪个词。
+
+#### 三、第一个变化：同一个位置突然能看到右边了
+
+假设输入是 `A B C D`。沿用 [2.1](#bidirectional-transformer) 的读法，行表示谁在读，列表示读谁，`■` 表示允许，`·` 表示禁止。
+
+```text:no-line-numbers
+    Causal Attention          Full Attention
+       A B C D                  A B C D
+   A   ■ · · ·              A   ■ ■ ■ ■
+   B   ■ ■ · ·              B   ■ ■ ■ ■
+   C   ■ ■ ■ ·              C   ■ ■ ■ ■
+   D   ■ ■ ■ ■              D   ■ ■ ■ ■
+```
+
+只看 `B` 这一行。过去它只在 `A、B` 之间分配注意力，现在要在 `A、B、C、D` 之间分配。即使 Q、K、V 的投影权重完全没变，参与计算的内容和 Softmax 的归一化范围都变了，`B` 的隐藏状态自然也可能改变。
+
+```python
+# 只演示可见范围的变化，不是完整的模型转换过程
+ar_out = attention(q, k, v, is_causal=True)
+full_out = attention(q, k, v, is_causal=False)
+```
+
+适配时可以直接切换到双向注意力，再通过训练适应；也可以逐渐放开右侧的可见范围，让变化更平缓。下面只是后一种思路的示意，不是 Dream 的具体训练日程。
+
+```text:no-line-numbers
+初始阶段        中间阶段        最终阶段
+■ · · ·         ■ ■ · ·         ■ ■ ■ ■
+■ ■ · ·    →    ■ ■ ■ ·    →    ■ ■ ■ ■
+■ ■ ■ ·         ■ ■ ■ ■         ■ ■ ■ ■
+■ ■ ■ ■         ■ ■ ■ ■         ■ ■ ■ ■
+```
+
+#### 四、第二个变化：原来由谁负责预测 B？
+
+假设原文是 `A B C D E`，用 $h_i$ 表示第 $i$ 个位置的隐藏状态。先只盯住两个答案：`B` 和 `D`。
+
+**原来的 AR 模型**用当前位置预测下一个词。读完 `A` 的 $h_1$ 预测 `B`，读完 `C` 的 $h_3$ 预测 `D`。
+
+```text:no-line-numbers
+位置       1      2      3      4      5
+输入       A      B      C      D      E
+隐藏状态   h₁     h₂     h₃     h₄     h₅
+           ↓      ↓      ↓      ↓
+预测目标   B      C      D      E
+```
+
+**如果直接换成 LLaDA 式填空**，把 `B` 和 `D` 遮住，在空位本身读取预测：
+
+```text:no-line-numbers
+位置       1      2      3      4      5
+输入       A     [M]     C     [M]     E
+隐藏状态   h₁     h₂     h₃     h₄     h₅
+                  ↓             ↓
+预测目标          B             D
+```
+
+原来由 $h_1$ 预测的 `B`，现在交给了 $h_2$；原来由 $h_3$ 预测的 `D`，现在交给了 $h_4$。模型不光要适应新的注意力范围，还要适应从另一个位置读出答案。
+
+**能不能让模型看到右边，同时仍然用 $h_1$ 预测 `B`？**
+
+#### 五、Dream 的解决方案：Shift Operation
+
+![Dream 论文图 2：左侧是因果注意力，右侧是双向注意力；两侧都用前一位置的隐藏状态预测下一位置的词](./assets/dream-fig2.png)
+
+*来源：Ye 等，[Dream 7B，Figure 2 与 §4.1](https://arxiv.org/pdf/2508.15487#page=4)。*
+
+在 [2.1](#bidirectional-transformer) 我们关注的是图中间那一层 Attention。这次看右图上下两排：底部第一个词是 `Dream`，第二个位置是 `<mask>`。缺失的 `is` 却写在顶部第一列，也就是 `Dream` 的正上方。
+
+Dream 沿用 DiffuLLaMA 的 **Shift Operation**：用带噪输入和双向注意力做去噪，但保留 AR 的位置关系 $h_i\rightarrow x_{i+1}$。把它放回刚才的例子：
+
+```text:no-line-numbers
+位置       1      2      3      4      5
+输入       A     [M]     C     [M]     E
+隐藏状态   h₁     h₂     h₃     h₄     h₅
+           ↓             ↓
+预测目标   B             D
+```
+
+`B` 仍然由 $h_1$ 预测，但现在 $h_1$ 能借助右边的 `C` 和 `E`。它看不到正确答案 `B`，因为第二个位置已经被替换为 `[M]`。
+
+| 恢复同一个 `B` | 标准 AR | LLaDA | Dream |
+| --- | --- | --- | --- |
+| 输入 | `A B C D E` | `A [M] C [M] E` | `A [M] C [M] E` |
+| 在哪里读出 `B` 的预测？ | $h_1$ | $h_2$ | $h_1$ |
+| 预测 `B` 时能参考 `C` 和 `E` 吗？ | 不能 | 能 | 能 |
+| 哪些输出参与损失？ | 所有有效的下一词预测 | 空位本身 | 空位前一个位置的预测 |
+
+**保留错位预测，不等于保留逐词生成。** Dream 可以在一次前向里同时用 $h_1$ 和 $h_3$ 预测两个空位，不需要等 `B` 填完才预测 `D`。
+
+#### 六、从代码看 Shift Operation：究竟移动了什么？
+
+下面只比较预测和标签如何对齐。`x0`、`xt` 和布尔张量 `mask` 的形状都是 `[B, L]`，`logits` 的形状为 `[B, L, V]`。省略时间权重、Padding 和首个 Token 的边界处理。三个例子分别使用对应的模型。
+
+```text:no-line-numbers
+x0       A      B      C      D      E
+xt       A     [M]     C     [M]     E
+mask   False  True   False  True   False
+```
+
+**标准 AR：** 去掉最后一列预测和第一个标签，前后错开一位。
+
+```python
+logits = ar_model(x0).logits
+pred = logits[:, :-1]                  # h₁, h₂, h₃, h₄ 对应的预测
+target = x0[:, 1:]                     # B, C, D, E
+loss = F.cross_entropy(pred.transpose(1, 2), target)
+```
+
+**LLaDA：** 不错位。用同一个 `mask` 选出空位的预测和原词。
+
+```python
+logits = llada(xt).logits
+pred = logits[mask]                    # h₂, h₄ 对应的预测
+target = x0[mask]                      # B, D
+loss = F.cross_entropy(pred, target)
+```
+
+**Dream：** 先像 AR 那样错开一位，再筛选目标为被遮住的词的位置。
+
+```python
+logits = dream(xt).logits              # 这里取尚未做位置对齐的原始输出
+pred = logits[:, :-1]                  # h₁, h₂, h₃, h₄ 对应的预测
+target = x0[:, 1:]                     # B, C, D, E
+target_mask = mask[:, 1:]              # True, False, True, False
+loss = F.cross_entropy(pred[target_mask], target[target_mask])
+```
+
+为什么 `target_mask` 也要切掉第一列？把三个张量竖着对齐就清楚了：
+
+```text:no-line-numbers
+pred          h₁      h₂      h₃      h₄
+target         B       C       D       E
+target_mask   True    False   True    False
+保留           ✓               ✓
+```
+
+我们问的是「**要预测的词**有没有被遮住」，不是「读出预测的位置有没有被遮住」。因此 `target_mask` 必须跟着 `target` 一起移动。
+
+#### 七、AR 初始化到底有没有用？
+
+![Dream 论文图 4：横轴是训练步数，纵轴是验证损失，蓝色为 AR 初始化，橙色为随机初始化](./assets/dream-fig4.png)
+
+*来源：[Dream 7B，Figure 4](https://arxiv.org/html/2508.15487v1#S5.F4)。这里是 **1B 模型、200B 个训练 Token** 的初始化对照实验，不是 Dream 7B 与 LLaDA 8B 的对比。*
+
+横轴是训练步数，纵轴是验证损失，越低越好。橙线从随机权重开始，蓝线从 LLaMA 3.2 1B 的 AR 权重开始。
+
+先看左边：蓝线起点的损失也不低，作者将其归因于从因果注意力切换到全注意力。再沿横轴往右看：蓝色曲线整体低于橙色曲线。这个对照说明，**即使需要适应新的信息流，已有 AR 权重仍能给扩散训练提供有用的起点。**
+
+再看另一组数字：[Dream 论文 Table 1](https://arxiv.org/abs/2508.15487) 中两个实际模型的训练规模。
+
+| | LLaDA 8B | Dream 7B |
+| --- | --- | --- |
+| 初始化 | 随机 | Qwen2.5-7B 权重 |
+| 扩散训练 Token | 2.3T | 0.6T |
+| Attention | Full | Full |
+| 保留 AR 的 Shift Operation | 否 | 是 |
+
+Dream 使用的扩散训练 Token 更少，但已经继承了 Qwen2.5 先前的预训练投入。不能把这两个数直接解释成总训练成本降低了约四倍，也不能用它们单独证明 Shift Operation 的贡献。
+
+#### 八、其他工业界模型也是这样转换的吗？
+
+| 扩散模型 | 初始化起点 | 扩散方式 |
+| --- | --- | --- |
+| [LLaDA 8B](https://arxiv.org/abs/2502.09992) | 随机初始化，对照路线 | Masked Diffusion |
+| [Dream 7B](https://arxiv.org/abs/2508.15487) | Qwen2.5-7B | Masked Diffusion |
+| [Stable-DiffCoder](https://arxiv.org/abs/2601.15892) | Seed-Coder 系列 AR 训练权重 | Block Masked Diffusion |
+| [DiffusionGemma](https://arxiv.org/abs/2608.00146) | Gemma 4 26B-A4B | Uniform Diffusion |
+| [NVIDIA Sigma](https://arxiv.org/abs/2610.02665) | 预训练 AR 主干 | Continuous Diffusion |
+
+AR-to-Diffusion 描述的是**从哪里开始训练**。Masked、Uniform 和 Continuous 描述的是**怎样加噪和去噪**。两者可以组合，但不是所有转换方案都使用 Dream 的 Shift Operation。
+
+#### 九、对 X-to-SVG 的启发
+
+如果目标是让模型读入图片、并行生成 SVG 代码，可以比较两条路线：
+
+```text:no-line-numbers
+从零开始                         从已有 SVG 模型出发
+随机初始化                       预训练 Unlimited-SVG
+    ↓                                ↓
+大量 Image-SVG 配对数据          继承视觉编码器与语言模型权重
+    ↓                                ↓
+扩散预训练                       调整注意力，继续做掩码去噪训练
+    ↓                                ↓
+Diffusion SVG Model             Diffusion SVG Model
+                                     ↓
+                                基于渲染反馈的 RL
+```
+
+右边是研究设想。我们希望保留 [Unlimited-SVG](https://huggingface.co/baidu/Unlimited-SVG) 已经学到的图像理解、SVG 语法、路径几何、空间布局和颜色重建能力，重点改变代码的生成方式。**转换后还能保留多少复杂场景的重建能力？** 这是需要验证的问题，不能从语言任务上的结果直接推出。
+
+#### 十、回顾：把 AR-to-Diffusion 拆成四件事
+
+| 步骤 | 做什么？ |
+| --- | --- |
+| Weight Initialization | 加载已有 AR 权重，继承预训练能力。 |
+| Attention Adaptation | 从因果注意力适配到双向或块内双向注意力。 |
+| Objective Adaptation | 从预测下一个词改为恢复带噪文本，决定在哪里读出预测。 |
+| Continued Training | 让模型适应新的信息流和学习任务。 |
+
+这条路线的核心是：**学过什么知识，和用什么顺序写出答案，可以在一定程度上分开。** Dream 保留了「用前一个位置预测下一个词」的习惯，却不再要求模型只能看左边。
 
 ## 04. Inference {#inference}
 
