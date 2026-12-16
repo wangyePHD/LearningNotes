@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 270" role="img" aria-labelledby="title desc">
+  <title id="title">固定输入 A，观察二维嵌入在三个噪声水平下的分布</title>
+  <desc id="desc">起点是嵌入 E(A)，中间的分布中心向原点收缩，噪声增大，终点为以原点为中心的标准高斯分布。</desc>
+  <defs>
+    <radialGradient id="cloud"><stop stop-color="#2479db" stop-opacity=".65"/><stop offset="1" stop-color="#2479db" stop-opacity="0"/></radialGradient>
+    <g id="axis" stroke="#9caec3" fill="none"><path d="M-94 0H94M0 -90V90"/><path d="M88 -4l6 4-6 4M-4 -84l4 -6 4 6"/></g>
+    <g id="point"><circle r="5" fill="#174886"/><circle r="2" fill="white"/></g>
+  </defs>
+  <style>text{font:16px system-ui,sans-serif;fill:#20314b;text-anchor:middle}.h{font-weight:650}</style>
+  <rect width="680" height="270" rx="16" fill="#f8fafc"/>
+  <path d="M227 16v238M453 16v238" stroke="#d9e2ed"/>
+  <g transform="translate(113 134)">
+    <text class="h" y="-105">原始嵌入</text><use href="#axis"/><use href="#point" x="40" y="-8"/><text x="40" y="-22">E(A)</text><text y="114">固定在 (1, 0.2)</text>
+  </g>
+  <g transform="translate(340 134)">
+    <text class="h" y="-105">部分加噪</text><use href="#axis"/><circle cx="32" cy="-6.4" r="60" fill="url(#cloud)"/><use href="#point" x="32" y="-6.4"/><text y="114">中心 (0.8, 0.16)</text>
+  </g>
+  <g transform="translate(567 134)">
+    <text class="h" y="-105">纯高斯噪声</text><use href="#axis"/><circle r="100" fill="url(#cloud)"/><use href="#point"/><text y="114">中心 (0, 0)</text>
+  </g>
+</svg>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 352" role="img" aria-labelledby="title desc">
+  <title id="title">Masked 和 Uniform 的单步转移矩阵</title>
+  <desc id="desc">从 A 出发，左图有 80% 留在 A、20% 进入 M。M 是吸收态。右图有 80% 留在 A，B 和 C 各占 10%。</desc>
+  <style>
+    text{font:16px system-ui,sans-serif;fill:#20314b;text-anchor:middle}.heading{font-size:20px;font-weight:700}.sub{font-size:14px;fill:#465b75}.cell{fill:#edf1f7}.same{fill:#c9e3ff}.mask{fill:#ffdfb1}.random{fill:#bdece2}.row{stroke:#fff;stroke-width:2}.focus{stroke:#275fc0;stroke-width:2;fill:none}
+  </style>
+  <defs>
+    <g id="col"><text x="0">A</text><text x="64">B</text><text x="128">C</text></g>
+    <g id="from"><text y="0">A</text><text y="46">B</text><text y="92">C</text></g>
+    <g id="base" class="row"><rect class="cell" width="192" height="46"/><path d="M64 0v46M128 0v46"/><rect class="mask" x="192" width="64" height="46"/></g>
+    <g id="uniform" class="row"><rect class="random" width="192" height="46"/><path d="M64 0v46M128 0v46"/></g>
+    <rect id="keep" class="same row" width="64" height="46"/>
+  </defs>
+  <rect width="720" height="352" rx="16" fill="#f8fafc"/>
+  <path d="M360 20v312" stroke="#d9e2ed"/>
+  <text class="heading" x="180" y="32">Masked</text><text class="heading" x="540" y="32">Uniform</text>
+  <text class="sub" x="180" y="58">20% 换成 M</text><text class="sub" x="540" y="58">30% 从 A、B、C 中重抽</text>
+  <g transform="translate(70 99)">
+    <use href="#col" x="32" y="-10"/><text x="224" y="-10">M</text><use href="#from" x="-22" y="29"/><text x="-22" y="167">M</text>
+    <use href="#base"/><use href="#base" y="46"/><use href="#base" y="92"/><use href="#base" y="138"/>
+    <use href="#keep"/><use href="#keep" x="64" y="46"/><use href="#keep" x="128" y="92"/>
+    <text y="29"><tspan x="32">80%</tspan><tspan x="96">0</tspan><tspan x="160">0</tspan><tspan x="224">20%</tspan></text>
+    <text y="75"><tspan x="32">0</tspan><tspan x="96">80%</tspan><tspan x="160">0</tspan><tspan x="224">20%</tspan></text>
+    <text y="121"><tspan x="32">0</tspan><tspan x="96">0</tspan><tspan x="160">80%</tspan><tspan x="224">20%</tspan></text>
+    <text y="167"><tspan x="32">0</tspan><tspan x="96">0</tspan><tspan x="160">0</tspan><tspan x="224">100%</tspan></text>
+    <rect class="focus" width="256" height="46" rx="5"/>
+  </g>
+  <g transform="translate(462 99)">
+    <use href="#col" x="32" y="-10"/><use href="#from" x="-22" y="29"/>
+    <use href="#uniform"/><use href="#uniform" y="46"/><use href="#uniform" y="92"/>
+    <use href="#keep"/><use href="#keep" x="64" y="46"/><use href="#keep" x="128" y="92"/>
+    <text y="29"><tspan x="32">80%</tspan><tspan x="96">10%</tspan><tspan x="160">10%</tspan></text>
+    <text y="75"><tspan x="32">10%</tspan><tspan x="96">80%</tspan><tspan x="160">10%</tspan></text>
+    <text y="121"><tspan x="32">10%</tspan><tspan x="96">10%</tspan><tspan x="160">80%</tspan></text>
+    <rect class="focus" width="192" height="46" rx="5"/>
+  </g>
+  <text x="180" y="318">一旦进入 M，就不会离开</text><text x="540" y="318">留在 A：70% + 30% ÷ 3</text>
+</svg>
