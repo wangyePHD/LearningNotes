@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { withBase } from 'vitepress'
 
-defineProps<{
+const props = defineProps<{
   center: string
   caption: string
   target: string
@@ -9,6 +10,10 @@ defineProps<{
 }>()
 
 const link = (href: string) => href.startsWith('#') ? href : withBase(href)
+const limbs = computed(() => {
+  const mid = Math.floor(props.branches.length / 2)
+  return [props.branches.slice(0, mid), props.branches.slice(mid)]
+})
 </script>
 
 <template>
@@ -16,8 +21,9 @@ const link = (href: string) => href.startsWith('#') ? href : withBase(href)
     <a class="core" :href="link(target)">
       <small>{{ caption }}</small>{{ center }}
     </a>
-    <div v-for="side in [0, 1]" :key="side" class="limb" :class="side ? 'right' : 'left'">
-      <a v-for="node in branches.slice(side * 3, side * 3 + 3)" :key="node.href"
+    <div v-for="(nodes, side) in limbs"
+      :key="side" class="limb" :class="side ? 'right' : 'left'" :style="{ '--count': nodes.length }">
+      <a v-for="node in nodes" :key="node.href"
         class="leaf" :class="{ featured: node.highlight }" :href="link(node.href)">
         <strong>{{ node.title }}</strong>
         <small>{{ node.hint }} <span aria-hidden="true">→</span></small>
@@ -78,7 +84,7 @@ const link = (href: string) => href.startsWith('#') ? href : withBase(href)
 .right .leaf::before { right: 100%; }
 .limb::after {
   content: ''; position: absolute; width: 2px; background: var(--wire);
-  inset-block: calc((100% - 40px) / 6);
+  inset-block: calc((100% - (var(--count) - 1) * 20px) / var(--count) / 2);
 }
 .left::after { right: var(--arm); }
 .right::after { left: var(--arm); }
@@ -87,7 +93,7 @@ const link = (href: string) => href.startsWith('#') ? href : withBase(href)
   .limb { padding: 14px 0 0 24px; gap: 14px; }
   .limb::before { display: none; }
   .limb::after { left: 10px; inset-block: 0; }
-  .right::after { bottom: calc((100% - 42px) / 6); }
+  .right::after { bottom: calc((100% / var(--count) - 14px) / 2); }
   .mind .leaf::before { left: -15px; width: 15px; }
   .mind .leaf { text-align: left; padding: 10px 14px; }
 }
