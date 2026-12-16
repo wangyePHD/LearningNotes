@@ -245,7 +245,7 @@ def continuous_noise(x0, a_bar):
 | [2.2 Block Diffusion](#block-diffusion) | 哪些位置一起去噪，哪些按顺序生成？ |
 | [2.3 Encoder-Decoder](#encoder-decoder) | 如何分开处理已知上下文与待生成内容？ |
 | [2.4 Hybrid AR-Diffusion](#hybrid-ar-diffusion) | 如何结合自回归与扩散解码？ |
-| 2.5 MoE | 如何扩大模型容量，同时控制每个 Token 的计算成本？ |
+| [2.5 MoE](#moe) | 如何扩大模型容量，同时控制每个 Token 的计算成本？ |
 
 ### 2.1 Bidirectional Transformer：填空时，能不能看右边？ {#bidirectional-transformer}
 
@@ -907,6 +907,202 @@ AR 预测        下午    去    学校    读书
 SVG 中的标签和属性名反复出现。一个值得验证的问题是：**这些规律能不能让扩散草稿连续匹配更多 Token？** 还要看第一个分歧出现在什么位置。如果较早就在路径坐标处分歧，后面的 `fill` 和 `stroke` 即使猜对了，这一轮也不能直接接受。
 
 AR 验证检查的是候选是否符合 AR 模型的预测。SVG 能否解析、渲染结果是否正确，仍要分别用程序和视觉反馈检查。
+
+### 2.5 MoE：每个 Token 需要用到多少参数？ {#moe}
+
+前几节讨论的是哪些 Token 可以一起生成。现在换一个角度：**当模型同时处理很多 Token 时，它们会用到同一批参数吗？**
+
+以 DiffusionGemma 为例，单个 Token 在一层里只选 8 个路由专家，但同一层处理整个 Canvas 时，平均会用到约 84 个不同的路由专家。先从一个只有 4 个专家的小例子看起，最后再回来解释这两个数字。
+
+#### 一、为什么需要 MoE？
+
+假设一个 100B 参数的模型学过数学、编程、英语、物理和化学。现在只问它一道简单的数学题，每处理一个词，都要动用几乎全部主干参数吗？
+
+稠密模型（Dense Model）中，每个 Token 都经过同一套计算。混合专家模型（Mixture of Experts，MoE）则在部分网络层准备多组参数，让每个 Token 只选其中几组来用。
+
+**模型一共能容纳多少参数，和处理一个 Token 需要动用多少参数，可以分开考虑。**
+
+| 模型 | 总参数量 | 每个 Token 的激活参数量 |
+| --- | ---: | ---: |
+| DeepSeek-V3 | 671B | 37B |
+| Qwen3-30B-A3B | 约 30B | 约 3B |
+| LLaDA 2.1 Flash | 约 100B | 约 6B |
+| DiffusionGemma | 25.2B | 3.8B |
+
+模型名称里的 `A3B`、`A4B`，其中 `A` 指 Active Parameters，即激活参数量。以 `30B-A3B` 为例，模型总共有约 300 亿参数，但每个 Token 只动用约 30 亿。
+
+#### 二、一个 Expert 到底是什么？
+
+回忆一下标准 Transformer Block 里的两个主要计算模块：
+
+- **Attention** 让不同 Token 交换信息。
+- **FFN**（前馈网络）对每个 Token 的表示做非线性变换。
+
+经典 MoE 的改动主要发生在 FFN。看下面两列，先忽略两边相同的归一化和残差连接：
+
+```text:no-line-numbers
+  Dense Transformer              MoE Transformer
+
+      Attention                     Attention
+          │                             │
+          ▼                             ▼
+         FFN                          Router
+          │                   ┌─────┬───┴───┬─────┐
+          │                   ▼     ▼       ▼     ▼
+          │                 FFN1  FFN2    FFN3  FFN4
+          │                         │       │
+          │                         └───┬───┘
+          │                             ▼
+          │                          加权求和
+          ▼                             ▼
+        Output                        Output
+```
+
+左边只有一个 FFN。右边有四个可选的 FFN，这次 Router 选中了 FFN2 和 FFN3，所以只需要计算这两个专家的输出。
+
+**这里的一个 Expert 就是一个拥有独立参数的 FFN**，不是一个完整的 Transformer，更不是一整个大语言模型。
+
+#### 三、对照 Mixtral 的论文原图
+
+![Mixtral 原论文图 1：输入经过 Router 选择专家，路由权重沿上方虚线传到右侧，与专家输出一起做加权求和](./assets/mixtral-fig1.png)
+
+*来源：Mistral AI，[Mixtral of Experts，§2.1，Figure 1](https://arxiv.org/html/2401.04088v1#S2.F1)。*
+
+从左向右读。`inputs` 是当前 Token 经过前面网络层得到的隐藏状态。到达 `router` 后，沿着两条线分别看：
+
+- **中间的实线**：把这个 Token 交给选中的专家，各自算出一个结果。
+- **上方的虚线**：传递路由权重（gating weights），决定每个结果在最终输出中占多大比例。
+
+两条线在右边汇合。Router 实际上要回答两个问题：**请谁来算？算完以后各占多少？**
+
+#### 四、Router 怎么选择专家？走一遍 Top-2 Routing
+
+假设有四个专家，每个 Token 只选两个。对一个 Token 的隐藏状态 $x$，Router 可以用一个线性层给四个专家分别打分。假设经过 Softmax 后得到：
+
+| 专家 | 路由概率 | 是否选中 |
+| --- | ---: | :---: |
+| Expert 1 | 0.10 | — |
+| Expert 2 | **0.60** | 是 |
+| Expert 3 | **0.25** | 是 |
+| Expert 4 | 0.05 | — |
+
+先选最大的两个：Expert 2 和 Expert 3。它们的概率加起来只有 $0.60+0.25=0.85$。现在只让这两位参与，保持它们原来的相对比例，把权重重新归一化到总和为 1：
+
+$$
+w_2=\frac{0.60}{0.60+0.25}\approx0.706,\qquad
+w_3=\frac{0.25}{0.60+0.25}\approx0.294.
+$$
+
+```text:no-line-numbers
+                  输入 x
+                    │
+                  Router
+                    │
+           ┌────────┴────────┐
+           ▼                 ▼
+        Expert 2          Expert 3
+           │                 │
+        × 0.706           × 0.294
+           │                 │
+           └────────┬────────┘
+                    ▼
+                  相加
+```
+
+这两个专家都接收同一个 $x$，只是各自的 FFN 参数不同。把图里的两条路径写成公式：
+
+$$
+y\approx0.706\,\mathrm{FFN}_2(x)+0.294\,\mathrm{FFN}_3(x).
+$$
+
+用单个 Token 的 PyTorch 伪代码来看，就是**打分、选择、加权求和**：
+
+```python
+router = nn.Linear(hidden_dim, 4)  # 四个专家，各得一个分数
+scores = router(x)
+values, indices = torch.topk(scores, k=2)
+weights = torch.softmax(values, dim=-1)
+
+output = 0
+for weight, idx in zip(weights, indices):
+    output += weight * experts[idx](x)
+```
+
+为什么表格先算四个概率，代码却先做 `topk`？Softmax 不改变大小顺序。先选出两个最高分再做 Softmax，等价于在表中选出 0.60 和 0.25 后重新归一化。
+
+#### 五、每个 Expert 都有明确的专业方向吗？
+
+开头用数学、编程打比方，但模型通常并没有预先规定「专家 1 管数学、专家 2 管编程」。分工是在训练中学出来的，未必对应人类划分的学科。
+
+更重要的是，**Router 通常为每个 Token 做选择，而不是给整句话选一组专家**。例如，假设 `Write a Python function` 在某一层的路由结果如下：
+
+| Token | 选中的专家 |
+| --- | --- |
+| `Write` | E1、E3 |
+| `a` | E2、E4 |
+| `Python` | E3、E4 |
+| `function` | E1、E4 |
+
+即使是同一个 `Python`，到了下一层，也可能由另一组专家处理。
+
+#### 六、DiffusionGemma 如何使用 MoE？
+
+根据 [DiffusionGemma 技术报告第 3 页，Tables 1–2](https://arxiv.org/pdf/2608.00146#page=3)，模型总参数为 25.2B，每个 Token 激活约 3.85B 参数。每层还有一个共享专家，下面数的是由 Router 选择的专家，不包含这个共享专家。
+
+| 数字 | 数的是什么？ |
+| ---: | --- |
+| 128 | 每个 MoE 层有多少个路由专家可选 |
+| 8 | 在这一层中，一个 Token 选几个路由专家 |
+| 256 | Decoder 一轮去噪同时处理多少个 Token 位置 |
+
+在 [2.3 的 Canvas](#encoder-decoder) 里，256 个位置可以相互参考。经过 Attention 后，每个位置都有自己的隐藏状态，Router 再分别为它们选择专家。**一个 Token 选 8 个，不代表整块共用这 8 个。**
+
+#### 七、为什么并行处理更多 Token，反而要访问更多专家？
+
+先把数字缩小。假设一层有 8 个专家，每个 Token 选 2 个。
+
+只处理 `A` 时，如果它选择 E1 和 E3，这次前向只需要访问两个路由专家。现在把 `A、B、C、D` 放在同一次前向里，看看每个位置选了谁：
+
+```text:no-line-numbers
+             E1  E2  E3  E4  E5  E6  E7  E8
+Token A       ●       ●
+Token B           ●           ●
+Token C                   ●           ●
+Token D               ●                   ●
+             ───────────────────────────────
+整块用到       ●   ●   ●   ●   ●       ●   ●
+```
+
+**横着数**，每一行始终只有两个点。**竖着看**，除了 E6，每一列都至少有一个点。E3 被 `A` 和 `D` 同时选中，数不同专家时只算一次。
+
+因此，四个 Token 一共做了 8 次专家选择，实际涉及 **7 个不同专家**。要是四个 Token 恰好都选 E1 和 E3，整块就只涉及 2 个不同专家。区别在于各个位置的选择有多少重叠。
+
+#### 八、Google 实测：每个 Token 选 8 个，整块平均用到 84 个
+
+[DiffusionGemma 技术报告第 17 页](https://arxiv.org/pdf/2608.00146#page=17) 在单请求场景下比较了 Gemma 4 AR 和 DiffusionGemma。下面的专家数量来自 PG-19 上的测量，按**单个 MoE 层、单次前向**统计。
+
+| 指标 | Gemma 4 AR 解码 | DiffusionGemma 去噪 |
+| --- | ---: | ---: |
+| 同时处理的位置数 | 1 | 256 |
+| 每个 Token 选中的路由专家数 | 8 | 8 |
+| 这一层实际用到的不同路由专家数 | 8 | 平均约 84 |
+| MoE 计算内核耗时（相对 AR） | 1× | 4.3× |
+
+这里的 **8** 对应上图横着数，**84** 对应竖着数。要访问的专家越多，GPU 需要读取的专家权重就越多，数据搬运也会花时间。
+
+注意，4.3 倍指的是**单次前向中 MoE 计算内核的耗时**，不是整个模型生成一段回答慢了 4.3 倍。扩散模型仍有机会通过减少串行前向次数来加速。反过来，一次处理 256 个位置，也不等于获得 256 倍加速。
+
+这留下一个值得研究的问题：**能否让同一块内的 Token 多复用一部分专家，减少权重读取，同时保持生成质量？** 蚂蚁 [LLaDA 2.2](https://github.com/inclusionAI/LLaDA2.X) 的 Block Routing 是一条相关路线。
+
+#### 九、把第二章串起来：用五个问题看 DiffusionGemma
+
+| 章节 | 研究问题 | DiffusionGemma 的选择 |
+| --- | --- | --- |
+| [2.1 Attention](#bidirectional-transformer) | 谁能看到谁？ | 历史因果可见，当前块内双向可见。 |
+| [2.2 Block Diffusion](#block-diffusion) | 按什么顺序生成？ | 每块 256 个 Token，按块向右推进。 |
+| [2.3 Encoder-Decoder](#encoder-decoder) | 谁负责哪部分计算？ | 共享主干，Encoder 维护历史，Decoder 给当前块去噪。 |
+| [2.4 Hybrid AR-Diffusion](#hybrid-ar-diffusion) | AR 和扩散如何配合？ | 块间自回归、块内扩散，区别于 NVIDIA 的「起草与验证」。 |
+| [2.5 MoE](#moe) | 每个 Token 使用哪些参数？ | 每层从 128 个路由专家中选 8 个，整块涉及的专家数取决于选择的重叠程度。 |
 
 ## 03. Training {#training}
 
