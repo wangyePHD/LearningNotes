@@ -1931,6 +1931,8 @@ if not mask.any():
 
 - [5.1 Supervised Fine-Tuning（SFT）](#sft)
 - [5.2 Reinforcement Learning](#reinforcement-learning)
+  - [5.2.1 Problem Formulation](#rl-problem-formulation)
+  - [5.2.2 Log Probability Estimation](#log-probability-estimation)
 - 5.3 Preference Optimization
 - 5.4 Distillation
 
@@ -2100,6 +2102,126 @@ $$
 **这对 GRPO 意味着什么？** 如果把整个答案当作动作，就要估计答案在新旧策略下的概率比；如果把一步去噪当作动作，就要比较新旧策略在同一个带噪状态下做出这次更新的概率。两种比值不能直接互换。
 
 对 SVG 而言，同一份代码既可以逐个对象生成，也可以并行生成。渲染图能评价结果，但无法单独告诉我们哪条路径更快。若要优化生成顺序、并行度或提前停止，就要记录相应的过程决策与成本。这也是下一节 **5.2.2 Log Probability Estimation** 的起点：先确定要给什么事件算概率，再讨论如何估计。
+
+#### 5.2.2 Log Probability Estimation：同一份回答，三种打分方式 {#log-probability-estimation}
+
+假设旧模型刚生成了 `ABCD`，现在要用 GRPO 更新模型。代码里计算 Ratio 只要一行：
+
+```python
+ratio = torch.exp(new_logp - old_logp)
+```
+
+难的是前一步：**把什么输入新旧模型，才能得到这两个 `logp`？**
+
+标准 AR 生成 `ABCD` 时，`B` 一定是在 `A` 后面生成的。把回答错开一位送回模型，就能在一次前向里读到每个词生成时的条件概率。dLLM 却可能先写 `A` 和 `C`，再填 `B`。只看成品 `ABCD`，不知道当时 `B` 旁边有哪些词已经确定。
+
+下面固定同一个提示词和同一份回答，只看三种方法分别让模型**在什么条件下给 `B` 打分**。`M` 表示被遮住的位置。
+
+| 方法 | 给 `B` 打分时的回答区域 | 分数从哪里来？ |
+| --- | --- | --- |
+| [d1 · diffu-GRPO](https://arxiv.org/abs/2504.12216) | `[M M M M]` | 把整份回答遮住，一次预测所有位置。 |
+| [DiffuCoder · Coupled-GRPO](https://arxiv.org/abs/2506.20639) | 例如 `[A M C M]` | 重新遮住部分回答，利用其余词作为线索。 |
+| [AGRPO](https://arxiv.org/abs/2510.04019) | 例如 `[A M M D]` | 回到实际生成 `B` 前那一刻，给当时的动作打分。 |
+
+**前两种方法重新出填空题，第三种方法回看生成记录。** 下面的伪代码只展示打分逻辑，省略 Batch、KL 和 Clipping。`score_tokens` 读取模型给原回答中指定 Token 的对数概率，不是让模型重新生成一个回答。
+
+##### 一、d1：把回答全部遮住，一次打分
+
+![d1 图 2：左侧多轮去噪生成回答，中间全遮盖回答并一步估计，右侧不同更新轮次随机遮盖部分问题](./assets/d1-fig2.png)
+
+*来源：[d1，Figure 2、§3.1–3.2](https://arxiv.org/pdf/2504.12216#page=4)。*
+
+先分清图中左边和中间的两件事。左边是 **Rollout**，旧模型经过多轮去噪，真正生成了 `ABCD`。中间是**更新前的打分**，答案已经知道了，只把 `ABCD` 当作核对目标，不给模型看。
+
+```text:no-line-numbers
+打分输入    Prompt | M    M    M    M
+                    ↓    ↓    ↓    ↓
+查哪个词的概率       A    B    C    D
+```
+
+每次梯度更新时，d1 还会随机遮住一部分 Prompt，图右边展示了不同轮次的遮盖方式。**同一次比较里，新旧模型必须拿到同一道题。**
+
+```python
+q = random_mask(prompt)          # 只抽一次，新旧模型共用
+view = full_mask(answer)         # [M M M M]
+old_logp = score_tokens(old_model, q, view, answer)
+new_logp = score_tokens(new_model, q, view, answer)
+ratio = torch.exp(new_logp - old_logp)  # 每个回答位置一个比值
+```
+
+好处是每种遮盖方式下，每个模型只需一次打分前向。代价是：如果生成 `B` 时模型其实已经看到 `A` 和 `D`，现在却把这两个线索都拿走了。因此这里比较的是**全遮盖条件下的逐 Token 代理分数**，不是生成整份 `ABCD` 的精确概率比。
+
+##### 二、DiffuCoder：遮一部分，再把两次结果拼回来
+
+代码里的词经常相互依赖。把函数名、参数和函数体同时遮住，再给某个变量名打分，能用的线索很少。DiffuCoder 改成保留部分上下文，但这样又有个问题：没被遮住的词怎么打分？
+
+![DiffuCoder 图 2：Stage IV 为同一回答构造互补掩码，并合并两次预测的逐位置分数](./assets/diffucoder-fig2.png)
+
+*来源：[DiffuCoder，Figure 2](https://arxiv.org/pdf/2506.20639#page=4) · [Coupled-GRPO 与式 (4)](https://arxiv.org/pdf/2506.20639#page=9)。重点看右侧 Stage IV。*
+
+让两道填空题刚好互补。第一道题里作为线索的词，第二道题里就变成空位：
+
+```text:no-line-numbers
+原回答          A    B    C    D
+第 1 份输入     A    M    C    M    → 只给 B、D 打分
+第 2 份输入     M    B    M    D    → 只给 A、C 打分
+合并时取第      2    1    2    1    份的分数
+```
+
+```python
+def coupled_pair(model, prompt, answer, mask):
+    first = score_tokens(model, prompt, hide(answer, mask), answer)
+    other = score_tokens(model, prompt, hide(answer, ~mask), answer)
+    return torch.where(mask, first, other)
+```
+
+一对互补掩码让每个位置恰好被遮住一次。新旧模型共用这对掩码，分别得到各位置的分数，再作比较。上面只演示一对掩码如何合并；论文完整估计还包含时间权重、可选的多对采样和全 Mask 项。
+
+它解决了「既想保留上下文，又想覆盖所有位置」的问题。但 `[A M C M]` 是更新时重新构造的，**模型真正填 `B` 时未必见过这个状态**。这就是它和下一种方法的分界线。
+
+##### 三、AGRPO：不重出题，直接回到生成 `B` 的那一步
+
+![AGRPO 图 1：对比序列似然估计与从实际去噪轨迹抽取中间状态进行逐步优化](./assets/agrpo-fig1.png)
+
+*来源：[Simple Policy Gradients for Reasoning with Diffusion Language Models，Figure 1 与 Algorithm 1](https://arxiv.org/pdf/2510.04019#page=4)。看最右侧的 Stepwise。*
+
+假设这次 Rollout 真的经历了下面三步：
+
+| 步骤 | 动作发生前 | 这一轮填了什么？ | 动作发生后 |
+| --- | --- | --- | --- |
+| 1 | `[M M M M]` | 第 1 位 `A`、第 4 位 `D` | `[A M M D]` |
+| 2 | `[A M M D]` | 第 2 位 `B` | `[A B M D]` |
+| 3 | `[A B M D]` | 第 3 位 `C` | `[A B C D]` |
+
+抽到第 2 步，就把 `[A M M D]` 同时给新旧策略，问它们在同样的条件下有多大概率执行当时的动作。假设这一轮只填第 2 位，位置已给定，旧策略给 `B` 的概率是 0.5，新策略是 0.7，那么这一轮的 Ratio 就是 **0.7 ÷ 0.5 = 1.4**。
+
+这个 1.4 表示**在这个状态下，新策略选 `B` 的概率是旧策略的 1.4 倍**。不能据此说整份 `ABCD` 的生成概率也变成了 1.4 倍。
+
+如果一次回答经历 64 步去噪，更新时逐步重算就很贵。AGRPO 的办法是保留生成记录，更新时只抽取部分步骤，而不是每次遍历整条轨迹。
+
+```python
+trajectory = rollout(old_model, prompt)  # 记录状态、动作和旧策略打分
+for step in sample_steps(trajectory):
+    new_logp = action_logprob(model, step.state, step.action)
+    ratio = torch.exp(new_logp - step.old_logp)
+    loss = grpo_loss(ratio, advantage)
+```
+
+这里抽样节省的是**更新阶段**的打分计算，生成回答时仍要完成 Rollout。动作概率也要和实际采样规则一致：例如第 1 步同时填了 `A` 和 `D`，就要考虑整个动作，而不能只拿 `A` 的概率代表这一步。
+
+##### 四、读论文时，先看 Ratio 的分子和分母在比较什么
+
+| | d1 | DiffuCoder | AGRPO |
+| --- | --- | --- | --- |
+| 比较对象 | 全遮盖下的逐词代理分数 | 互补遮盖下的逐词代理分数 | 实际采样的去噪动作概率 |
+| 打分需要什么？ | 最终回答和遮盖后的问题 | 最终回答和互补掩码 | 对应步骤的状态与动作 |
+| 主要取舍 | 打分快，但看不到其他回答词 | 能利用上下文，但需要额外前向 | 与真实决策对应，但要保存和处理轨迹信息 |
+
+对熟悉 DDPO、Flow-GRPO 的读者，AGRPO 最容易类比：都是回到去噪的中间状态，评价当时做出的决策。区别是这里更新的是离散 Token。
+
+也有工作不沿用 GRPO 的新旧策略比值。例如 [PACT](https://arxiv.org/abs/2610.17266) 学习中间状态的潜力，用局部一致性目标连接相邻状态。它仍比较策略与参考模型对已揭示 Token 的打分，但不需要估计最终序列似然，也不使用传统 GRPO 的重要性比值裁剪。
+
+下一节 **5.2.3 Policy Optimization** 再看：当一轮同时填了多个词，分别对每个词做更新，和把整步动作放在一起更新，有什么不同？
 
 ## 06. Application {#application}
 
