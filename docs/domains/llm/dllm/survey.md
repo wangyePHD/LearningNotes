@@ -1929,10 +1929,130 @@ if not mask.any():
 
 ## 05. Post-training {#post-training}
 
-- SFT
-- Reinforcement Learning
-- Preference Optimization
-- Distillation
+- [5.1 Supervised Fine-Tuning（SFT）](#sft)
+- 5.2 Reinforcement Learning
+- 5.3 Preference Optimization
+- 5.4 Distillation
+
+### 5.1 Supervised Fine-Tuning：问题不遮，只给回答留空 {#sft}
+
+#### 一、从预训练到 SFT，填空题变在哪里？
+
+回忆 [3.1 的 LLaDA 预训练](#training-from-scratch)：拿到一句普通文本，整句里的任何位置都可能被遮住。
+
+```text:no-line-numbers
+原文       北京  是   中国  的   首都
+输入       北京  [M]  中国  [M]  [M]
+目标        —    是    —    的   首都
+```
+
+到了 SFT 阶段，训练数据变成了问答对。我们希望模型学会**根据完整的问题写出回答**，所以问题始终保留，只在回答里随机留空。
+
+```text:no-line-numbers
+             Prompt          │         Response
+原文       中国的首都是哪里？  │  中国  的  首都  是  北京  。
+输入       中国的首都是哪里？  │  中国  的  [M]   是  [M]   。
+目标                        │   —   —   首都   —  北京   —
+```
+
+模型可以读到完整的问题，也能参考回答中没被遮住的词。这一轮只给「首都」和「北京」两个空位打分。**问题参与了计算，但不需要模型把问题本身再写一遍。**
+
+#### 二、对照论文原图：看中间的 (b) SFT
+
+![LLaDA 图 2：对比左侧预训练与中间的 SFT，后者只在回答部分出现打叉的遮盖位置](./assets/llada-fig2.png)
+
+*来源：Nie 等，[Large Language Diffusion Models，Figure 2](https://arxiv.org/pdf/2502.09992#page=3) 与 [§2.3 Supervised Fine-Tuning](https://arxiv.org/pdf/2502.09992#page=4)。*
+
+对照左图 (a) 和中图 (b)：打叉的格子代表 `[MASK]`。左图里整段文本都可能打叉；中图里，左侧的 Prompt 保持完整，只有右侧的 Response 会出现空位。两边灰色的 Mask predictor 仍然是同一种双向 Transformer。
+
+| | Pre-training | SFT |
+| --- | --- | --- |
+| 数据 | 普通文本 | 问题与回答配对 |
+| 随机遮盖范围 | 整个序列 | 仅回答部分 |
+| 直接计算预测损失的位置 | 原文中被遮住的位置 | 回答中被遮住的位置 |
+| 模型使用的上下文 | 带噪原文 | 完整问题和带噪回答 |
+
+用论文 §2.3 的记号，$p_0$ 是问题，$r_0$ 是干净回答。预训练学习整段文本的分布 $p_\theta(x_0)$，SFT 则学习给定问题时的回答分布 $p_\theta(r_0\mid p_0)$。
+
+#### 三、代码里怎么保证问题不被遮住？
+
+在预训练的随机遮盖结果上，再加一道限制：**这个位置既要被随机选中，又要属于回答。** 下面用 `P` 表示问题里的词，`R` 表示回答里的词，`1` 表示选中。
+
+```text:no-line-numbers
+Token            P  P  P  P  │  R  R  R  R
+随机抽中的位置     1  0  1  0  │  1  0  1  0
+属于回答的位置     0  0  0  0  │  1  1  1  1
+                ────────────┼────────────
+最终遮盖的位置     0  0  0  0  │  1  0  1  0
+```
+
+虽然问题里的第 1、3 个位置也被随机抽中了，但 `response_mask` 在这两个位置是 `False`，做完按位与 `&` 后，问题就完整保留下来了。
+
+```python
+# x0：问题和回答拼成的原始序列，形状 [B, L]
+# response_mask：回答区域为 True，问题区域为 False
+B, L = x0.shape
+t = 1 - torch.rand(B, 1, device=x0.device)
+random_mask = torch.rand(B, L, device=x0.device) < t
+mask = random_mask & response_mask
+
+xt = torch.where(mask, MASK_ID, x0)
+logits = model(xt).logits
+
+token_loss = F.cross_entropy(
+    logits.transpose(1, 2), x0, reduction='none'
+)
+loss = (token_loss * mask / t).sum() / response_mask.sum()
+```
+
+这里沿用 3.1 的加权交叉熵，示例假设每条样本的回答区域等长。分子只保留被遮住的回答位置，分母 `response_mask.sum()` 数的是**回答区域的全部位置**，不是本轮碰巧遮住的词数。
+
+#### 四、空位留多了，模型怎么知道回答应该在哪结束？
+
+AR 模型可以逐词生成，直到输出结束标记 `EOS`。LLaDA 通常提前留出一段空位。如果回答只有三个词，剩下的位置应该填什么？
+
+LLaDA 在同一批次里用 `EOS` 补齐较短的样本，并把这些 `EOS` 当成普通 Token 一起训练。假设两条样本的问题等长，只看回答部分：
+
+```text:no-line-numbers
+短回答    北京  是    首都  EOS  EOS   EOS   EOS
+长回答    我    今天  下午  去   学校  读书  EOS
+```
+
+短回答也可以这样出题：
+
+```text:no-line-numbers
+输入      北京  [M]  首都  [M]  EOS  [M]  EOS
+目标       —    是    —    EOS   —   EOS   —
+```
+
+所以代码中的 `response_mask` 也要包含这些参与训练的 `EOS` 位置。模型既学会填「是」，也学会在内容结束后填 `EOS`。采样后移除这些结束标记，就能得到长短不同的回答。
+
+#### 五、LLaDA 8B 的 SFT 配置
+
+| 配置 | 论文报告值 |
+| --- | --- |
+| SFT 数据 | 450 万对 Prompt–Response |
+| 数据类型 | 代码、数学、指令遵循等 |
+| 训练轮数 | 3 个 Epoch |
+| 全局批大小 | 256 |
+
+#### 六、换成 Image-to-SVG，应该遮住哪里？
+
+沿用同样的思路，把参考图像和指令 `Convert image to SVG` 当作完整条件，把配对的 SVG 代码当作回答。假设原始代码描述了一个红色矩形：
+
+```xml
+<rect x="120" y="80" fill="red"/>
+```
+
+这一轮只遮住横坐标和颜色，下面的 `[M]` 示意被遮住的内容，不代表实际分词长度：
+
+```text:no-line-numbers
+<rect x="[M]" y="80" fill="[M]"/>
+```
+
+模型参考原图和剩余代码，恢复 `120` 和 `red`。这是把 LLaDA 的条件去噪思路迁移到 SVG 的设想，不是原论文的实验。
+
+**SFT 有配对的正确答案，能直接给每个空位打分。** 如果只知道最终渲染效果好不好，却没有一份标准 SVG 代码，该怎么用奖励更新 dLLM？这是下一节强化学习要解决的问题。
 
 ## 06. Application {#application}
 
