@@ -1,7 +1,7 @@
 ---
 type: paper
 tags: ['LLM', 'Diffusion', 'GRPO']
-status: reading
+status: done
 group: 'Coding dLLM · 逐篇阅读'
 summary: 'DiffuCoder: Understanding and Improving Masked Diffusion Models for Code Generation'
 prev: false
@@ -3424,3 +3424,182 @@ Full Mask + Partial Mask + Complement Mask
 **它真正创新的地方，是为 Masked Diffusion Language Model 设计了一种低采样成本、完整 Token 覆盖、较低方差的策略概率估计方法。**
 
 而这个概率估计问题，实际上也是整个 dLLM 强化学习领域非常基础、非常重要的一个技术问题。
+
+## 一、Appendix C.3：Decoding Timesteps（推理加速实验） {#decoding-timesteps}
+
+📄 [原论文 Figure 11，第 26 页](https://arxiv.org/pdf/2506.20639#page=26)
+
+### 1. 实验动机
+
+还记得第四章学习的 [AR-ness](#ar-ness) 吗？
+
+作者发现，经过 Coupled-GRPO 训练后，模型的 Global AR-ness 明显下降。
+
+那么自然产生一个问题：
+
+**既然模型不再那么依赖从左到右的生成顺序，能否让它一次生成更多 Token，从而实现推理加速？**
+
+### 2. 实验设置
+
+假设需要生成 512 个 Token。
+
+| 配置 | Diffusion Steps | 平均每步生成 Token |
+|---|---:|---:|
+| 1×（默认） | 512 | 1 |
+| 2×（加速） | 256 | 2 |
+
+```text:no-line-numbers
+1× Decoding：
+
+M M M M M M M M
+A M M M M M M M
+A B M M M M M M
+A B C M M M M M
+...
+A B C D E F G H
+
+需要 8 次 Forward
+
+
+2× Decoding：
+
+M M M M M M M M
+A M M M M M M H
+A M M D M M G H
+A B M D M F G H
+A B C D E F G H
+
+需要 4 次 Forward
+```
+
+观察当推理步数减少一半时，模型的性能下降多少。
+
+### 3. 实验结果 ⭐
+
+![DiffuCoder Figure 11：对比不同 SFT 轮数和 GRPO 采样温度下，解码步数减半前后的代码生成分数](./assets/diffucoder-fig11.png)
+
+下表为 Figure 11 中标注的**相对性能下降比例，降幅越小越好**。
+
+| Benchmark | SFT 1 Epoch | SFT 5 Epoch | GRPO（T=0.2） | GRPO（T=0.4） |
+|---|---:|---:|---:|---:|
+| HumanEval | −26.4% | −30.6% | −20.9% | **−16.7%** |
+| HumanEval+ | −28.3% | −29.9% | −18.5% | **−17.0%** |
+| MBPP | −19.3% | −14.0% | −16.9% | **−9.4%** |
+| MBPP+ | −19.2% | −14.1% | −17.1% | **−9.5%** |
+
+以 HumanEval 为例（柱高按原图取近似值）：
+
+```text:no-line-numbers
+SFT：
+
+512 Steps    ████████████████████████████████████  72
+256 Steps    █████████████████████████             50
+                                                    ↓30.6%
+
+GRPO（T=0.4）：
+
+512 Steps    █████████████████████████████████████ 73
+256 Steps    ███████████████████████████████       61
+                                                    ↓16.7%
+```
+
+### 4. 实验结论
+
+作者认为：
+
+1. Coupled-GRPO 可以进一步提升模型的并行生成能力。
+2. 适当提高采样温度，可以缓解减少解码步数导致的性能下降。
+3. AR-ness 可以作为观察模型并行生成潜力的指标。
+
+但要注意两个问题：
+
+- RL 在相同温度 0.2 下并非所有指标都改善了，最佳结果还受 Temperature 调整影响。
+- 这里的 2× 指解码步数减半，并没有直接证明端到端推理速度严格翻倍。
+
+**我的理解：Coupled-GRPO 的价值不仅在于提升代码正确率，还可能让模型更加适应并行解码。不过性能损失依然存在。**
+
+---
+
+## 二、Appendix D：Discussion & Limitations {#limitations}
+
+📄 [原论文第 27 页](https://arxiv.org/pdf/2506.20639#page=27)
+
+作者主要提出了五个尚未解决的问题。
+
+| 局限性 | 具体问题 |
+|---|---|
+| **Data Quality** | 完全依赖开源数据，高质量预训练和 RL 数据有限 |
+| **Template Sensitivity** | RL 训练的 Prompt 模板比较固定，可能影响泛化能力 |
+| **Python Code** | 主要针对 Python，尚未充分验证其他编程语言 |
+| **Long Reasoning** | 没有进行长思维链训练，受限于序列长度和推理速度 |
+| **Entropy Analysis** | 尚未深入研究 RL 训练过程中 Token 熵的变化规律 |
+
+另外，[Appendix C.4，第 26 页](https://arxiv.org/pdf/2506.20639#page=26) 有两个细节值得额外注意。
+
+### 1. RL 训练过程中，没有出现明显的回答长度增长
+
+作者在 Appendix C.4 中提到：
+
+> We monitored the completion length during GRPO training but did not observe a consistent increase in length as seen in AR GRPO training.
+
+也就是说，并没有观察到类似部分 AR 推理模型经过 RL 后逐渐产生更长回答的现象。
+
+作者推测，这可能是因为训练任务没有鼓励长链式推理。
+
+### 2. Diffusion 的 RL 训练反而更慢
+
+原文：
+
+> In our experimental environment, the end-to-end GRPO training time for DiffuCoder is twice that of the AR model Qwen-2.5-Coder.
+
+| 模型 | 端到端 GRPO 训练耗时 |
+|---|---:|
+| Qwen2.5-Coder | 1× |
+| DiffuCoder | **2×** |
+
+虽然 Diffusion 具有并行推理的潜力，但是在作者当前的实验环境下，**DiffuCoder 的端到端 GRPO 训练耗时达到了 AR 模型的两倍。**
+
+这也是当前扩散语言模型后训练面临的实际效率问题。
+
+---
+
+## 三、DiffuCoder 全文总结 {#summary}
+
+至此，这篇论文的核心内容已经全部学习完毕。
+
+我认为最值得记住的是以下六个发现。
+
+| 研究内容 | 核心结论 |
+|---|---|
+| AR-to-Diffusion | 可以继承已有 Code LLM 权重进行扩散适配 |
+| Mid-training | 高质量中间训练对恢复代码能力非常重要 |
+| AR-ness | 架构上的非自回归不代表生成行为上的非自回归 |
+| Entropy Sink | 置信度的位置偏差可以解释部分 AR 生成倾向 |
+| Sampling Temperature | 同时影响 Token 内容和生成顺序的多样性 |
+| Coupled-GRPO | 通过互补 Mask 改善策略概率估计与 RL 训练稳定性 |
+
+整篇论文的研究逻辑：
+
+```text:no-line-numbers
+训练 DiffuCoder
+       ↓
+发现 SFT 的收益明显弱于 AR
+       ↓
+希望通过 RL 进一步提升性能
+       ↓
+首先研究模型实际如何生成代码
+       ↓
+发现 AR Bias 和 Entropy Sink
+       ↓
+提高 Temperature，扩大探索空间
+       ↓
+解决 Diffusion Log Prob 估计问题
+       ↓
+提出 Coupled-GRPO
+       ↓
+提升代码正确率与并行生成潜力
+```
+
+**DiffuCoder 这篇论文最大的价值，是同时做了生成机制分析和针对生成机制的后训练算法设计，而不只是训练了一个新的代码模型。**
+
+[下一篇：03. Dream-Coder（必读）→](./dream-coder.md)
