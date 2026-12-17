@@ -15,7 +15,7 @@ summary: '代码具有语法结构、变量依赖和层次结构，是否应该�
 | 目录 | 需要搞清楚的问题 | 重点参考工作 |
 | --- | --- | --- |
 | [2.1 Dataset & Data Recipe](#dataset) | 使用哪些代码数据？规模多大？不同编程语言如何配比？如何清洗？ | DiffuCoder、Dream-Coder、Stable-DiffCoder、SC-dLLM |
-| 2.2 Tokenizer & Representation | 是否需要针对代码设计特殊的 Tokenizer？ | Seed-Coder、Stable-DiffCoder |
+| [2.2 Tokenizer & Representation](#tokenizer) | 代码怎么切成 Token？从 AR 转成扩散模型，要换分词器吗？ | Seed-Coder、Stable-DiffCoder、Qwen2.5-Coder |
 | 2.3 Architecture | Full Diffusion 还是 Block Diffusion？怎样利用程序组件之间的依赖？ | Stable-DiffCoder、SDDC |
 | 2.4 Initialization & AR-to-dLLM | 从零训练还是从 AR Coder 转换？如何继承已有编程能力？ | Dream-Coder、SC-dLLM、ReAnchor |
 | 2.5 Mask Strategy | 随机 Mask 还是结构化 Mask？如何保留关键的上下文证据？ | SemMask、Stable-DiffCoder |
@@ -171,4 +171,118 @@ Seed-Coder 在仓库和文件两个层级用 SHA256 去掉完全重复的内容�
 
 **回到 SVG。** 如果已有能读图、能写 SVG 的 AR 模型，首先要区分：它还没学会几何、布局和引用关系，还是已经能画对，只需要改变生成顺序？前者更接近代码能力训练，后者更接近模型转换。四篇工作的预算不能直接回答 SVG 要准备多少数据，但能帮我们先选对要比较的训练阶段。
 
-下一节 **2.2 Tokenizer & Representation**：一份程序怎样拆成 Token？这种拆法会怎样影响 SVG 序列的长度？
+## 2.2 Tokenizer & Representation：模型读到的代码长什么样？ {#tokenizer}
+
+先看一个很短的 Python 函数：
+
+```python
+def add(a, b):
+    return a + b
+```
+
+人读这段代码，会认出函数名 `add`、参数 `a` 和 `b`，以及一条 `return` 语句。模型拿到的切分却不完全按这些语法边界来。比如，左括号和第一个参数 `a` 可以合成一个 Token，四个缩进空格也不一定归在一起。
+
+### 一、同一段代码，为什么一个模型读到 12 个 Token，另一个只读到 11 个？
+
+下面是用公开 `tokenizer.json` 对上面两行代码分词的结果。每对方括号表示一个 Token，`·` 代表一个普通空格，`↵` 代表换行。这些符号只是为了让空白可见。
+
+```text:no-line-numbers
+Stable-DiffCoder   [def][·add][(a][,][·b][):][↵]
+                   [···][·return][·a][·+][·b]
+
+Qwen2.5-Coder      [def][·add][(a][,][·b][):↵]
+                   [···][·return][·a][·+][·b]
+```
+
+先看第一行末尾。Stable-DiffCoder 把 `):` 和换行分开，Qwen2.5-Coder 把它们合成了一个 Token。**两个模型相差的那一个位置，就在换行这里。** 再看第二行，前三个空格单独成一组，第四个空格和 `return` 在一起。缩进没有丢，只是边界和人读代码时不同。
+
+| 公开分词器 | 这段函数的 Token 数 | 第一行末尾 | `def` 的 ID |
+| --- | ---: | --- | ---: |
+| [Seed-Coder-8B-Instruct](https://huggingface.co/ByteDance-Seed/Seed-Coder-8B-Instruct/blob/1c5af72afa21c22c9272a0b60a3a404195e88fcd/tokenizer.json) | 12 | `[):][↵]` | 3185 |
+| [Stable-DiffCoder-8B-Instruct](https://huggingface.co/ByteDance-Seed/Stable-DiffCoder-8B-Instruct/blob/10cdaf9b486f1cf0273ad968459dbe2d21a1482a/tokenizer.json) | 12 | `[):][↵]` | 3185 |
+| [Qwen2.5-Coder-7B](https://huggingface.co/Qwen/Qwen2.5-Coder-7B/blob/0396a76181e127dfc13e5c5ec48a8cee09938b02/tokenizer.json) | 11 | `[):↵]` | 750 |
+
+这是单个例子的分词结果，不是论文跑分。输入只含两行之间的一个换行、第二行开头的四个空格，末尾没有换行；不套聊天模板，不额外添加特殊 Token。仅凭这一个例子不能判断哪套分词器对整个代码库更省 Token。
+
+### 二、先切片段，再查编号，最后取向量
+
+把 Stable-DiffCoder 读入这段代码的过程拆开。为了看清每一步，只展示开头三个位置。
+
+```text:no-line-numbers
+源代码开头          def add(a
+                      ↓ 分词
+Token 片段         [def]    [·add]    [(a]
+                      ↓ 查词表
+Token ID            3185     1731     11827
+                      ↓ 查 Embedding 表
+输入向量           E[3185]  E[1731]  E[11827]
+```
+
+- **Tokenizer（分词器）**：决定怎样切分，并把片段编码成 ID。上面几套分词器使用 BPE：先按预切分规则划出范围，再在范围内按学到的合并顺序组合相邻片段。它不需要先把 Python 解析成语法树。
+- **Vocabulary（词表）**：记录片段与 ID 的对应关系。`def` 在两套词表里可以分别是 `3185` 和 `750`，编号大小不表示词义或重要性。
+- **Embedding（嵌入）**：用 ID 作为行号，从模型的参数表里取出一个向量。Transformer 处理的是这些向量，不是直接对整数编号做运算。
+
+为什么要区分这三步？假如模型原来用第 3185 行表示 `def`，现在让它读另一套词表里的 `750`，直接沿用旧表就会查到错误的那一行。**复用预训练权重时，片段与编号的对应关系很重要。**
+
+### 三、从 AR 转成 dLLM，需要重新训练 Tokenizer 吗？
+
+**不一定。** 对同一段程序，分词器决定「有哪些位置」，训练目标决定「给模型看哪些内容、让它预测什么」。
+
+仍然看上面函数的开头。假设要学习 `·add` 这个 Token：
+
+```text:no-line-numbers
+原始切分          [def] [·add]  [(a] [,] [·b] [):] [↵]
+
+AR                [def] → 预测下一个 Token [·add]
+
+Masked dLLM       [def] [MASK]  [(a] [,] [·b] [):] [↵]
+                           ↑
+                     恢复原来的 [·add]
+```
+
+这里遮掉的是整个 `·add`，包括前面的一个空格。`[MASK]` 是示意记号，实际传入的是模型定义的特殊 Token ID。它不是把源代码里某几个字符删掉，再对剩余文本重新分词。
+
+**对照字节的两个公开检查点。** 上表中的 Seed-Coder 与 Stable-DiffCoder 不仅对这个函数切分相同，公开配置中的预切分规则和 BPE 合并表也相同。比较 `model.vocab`，两份词表都含 155,121 项，差异在 ID `5`：原先预留的占位符在扩散模型中改为 `<[MASK_TOKEN]>`。普通代码片段仍沿用原来的编号。
+
+其他工作也可以按相同思路核对：
+
+| 工作 | 从公开材料能确认什么？ |
+| --- | --- |
+| [DiffuCoder 7B Base](https://huggingface.co/apple/DiffuCoder-7B-Base/tree/main) 与 [Dream-Coder 7B Base](https://huggingface.co/Dream-org/Dream-Coder-v0-Base-7B/tree/main) | 两者的 `vocab.json` 与 Qwen2.5-Coder-7B 的基础词表相同。忽略文件版本头后，BPE 合并规则也一致。两者都配置了 `<\|mask\|>`。 |
+| [SC-dLLM，附录 A.1](https://arxiv.org/pdf/2612.16310#page=17) | 作者明确说明继承 AR 分词器，并注册专用的 Mask Token。 |
+
+基础词表相同，不代表所有特殊标记和聊天模板都相同。也不能只凭 `[MASK]` 就把所有 dLLM 归为一类：[Uniform Diffusion](./survey.md#generative-paradigm) 可以从随机词表 Token 开始。
+
+### 四、Token 边界和程序结构有什么关系？
+
+回到开头的 `[(a]`。对分词器来说，这是一个位置；对 Python 来说，`(` 是标点，`a` 是参数名。如果我们想只遮住参数名，按 Token 直接遮盖，左括号也会一起消失。反过来，一个数值也可能占多个位置：上面三个分词器都会把单独的 `120` 切成 `[1][2][0]`。
+
+所以要分清三个尺度：**Tokenizer 切出的片段、编程语言里的语法单元、扩散模型每轮处理的 Block**。换成扩散训练不必先换词表；但如果要按程序结构设计遮盖或并行生成，就要知道语法单元和 Token 位置怎样对应。
+
+<details>
+<summary>复现开头的分词结果：只读 tokenizer.json，不加载模型权重</summary>
+
+下面用 Hugging Face `tokenizers` 0.21.4。`encode` 输出原始 Token 字符串和 ID；这些分词器用 `Ġ` 表示空格，用 `Ċ` 表示换行。替换显示符号只为方便阅读。
+
+```python
+from tokenizers import Tokenizer
+from urllib.request import urlopen
+
+models = {
+    'ByteDance-Seed/Seed-Coder-8B-Instruct': '1c5af72afa21c22c9272a0b60a3a404195e88fcd',
+    'ByteDance-Seed/Stable-DiffCoder-8B-Instruct': '10cdaf9b486f1cf0273ad968459dbe2d21a1482a',
+    'Qwen/Qwen2.5-Coder-7B': '0396a76181e127dfc13e5c5ec48a8cee09938b02',
+}
+code = 'def add(a, b):\n    return a + b'
+for repo, rev in models.items():
+    url = f'https://huggingface.co/{repo}/resolve/{rev}/tokenizer.json'
+    with urlopen(url) as response:
+        tokenizer = Tokenizer.from_str(response.read().decode())
+    result = tokenizer.encode(code, add_special_tokens=False)
+    pieces = [s.replace('Ġ', '·').replace('Ċ', '↵') for s in result.tokens]
+    print(repo, len(result.ids), pieces, result.ids)
+```
+
+</details>
+
+下一节 **2.3 Architecture**：沿用同一套 Token，模型怎样决定哪些位置能互相看、哪些位置能一起生成？
