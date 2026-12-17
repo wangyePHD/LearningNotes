@@ -1933,6 +1933,7 @@ if not mask.any():
 - [5.2 Reinforcement Learning](#reinforcement-learning)
   - [5.2.1 Problem Formulation](#rl-problem-formulation)
   - [5.2.2 Log Probability Estimation](#log-probability-estimation)
+  - [5.2.3 Policy Optimization](#policy-optimization)
 - 5.3 Preference Optimization
 - 5.4 Distillation
 
@@ -2221,7 +2222,108 @@ for step in sample_steps(trajectory):
 
 也有工作不沿用 GRPO 的新旧策略比值。例如 [PACT](https://arxiv.org/abs/2610.17266) 学习中间状态的潜力，用局部一致性目标连接相邻状态。它仍比较策略与参考模型对已揭示 Token 的打分，但不需要估计最终序列似然，也不使用传统 GRPO 的重要性比值裁剪。
 
-下一节 **5.2.3 Policy Optimization** 再看：当一轮同时填了多个词，分别对每个词做更新，和把整步动作放在一起更新，有什么不同？
+#### 5.2.3 Policy Optimization：一轮填了两个词，要分别更新还是一起更新？ {#policy-optimization}
+
+[上一节](#log-probability-estimation)问的是「用什么上下文给生成结果打分」。这一节假设已经有了新旧策略的分数，问的是：**哪些分数应该先合成一个 Ratio，再做 Clipping？**
+
+```text:no-line-numbers
+起点     [M] [M] [M] [M]
+          ↓       ↓
+第 1 步   A  [M]  C  [M]     同时填 A、C
+              ↓
+第 2 步   A   B   C  [M]     填 B
+                      ↓
+第 3 步   A   B   C   D      填 D
+```
+
+同一份 `ABCD`，按词数有 **4 个 Token**，按生成过程数只有 **3 步**。如果只看成品，就是 **1 条回答**。
+
+##### 一、先看第一步：A 和 C 是分开算，还是合起来算？
+
+为了单独看清优化粒度的影响，假设更新位置已经固定，`A` 和 `C` 在给定同一个带噪状态后独立采样。新旧策略对这两个词的打分如下：
+
+| 第 1 步填入的词 | 旧策略概率 | 新策略概率 | 新 / 旧 |
+| --- | ---: | ---: | ---: |
+| A | 0.40 | 0.60 | 1.50 |
+| C | 0.50 | 0.35 | 0.70 |
+
+**Token-level：分别看两个词。** 新策略更倾向于选 `A`，却更少选 `C`。保留两个 Ratio：`1.50` 和 `0.70`。如果整条回答共用一个 Advantage，这两个词仍然可以分别进行裁剪。
+
+**Step-level：只问这一步同时填出 `A` 和 `C` 的概率变了多少。** 旧策略下是 `0.40 × 0.50 = 0.20`，新策略下是 `0.60 × 0.35 = 0.21`。整步只有一个 Ratio：
+
+$$
+\frac{0.21}{0.20}=1.50\times0.70=1.05.
+$$
+
+`A` 的概率上升，`C` 的概率下降，两者部分抵消。单看整步，联合动作的概率只提高了 **5%**。如果位置本身也是策略选出来的，还需要考虑选中这些位置的概率。
+
+##### 二、为什么裁剪以后，更新就不一样了？
+
+假设这条回答的 Advantage 为正，裁剪区间为 `[0.8, 1.2]`。只看 GRPO 的裁剪目标，暂时忽略 KL 项。
+
+| 做法 | 进入裁剪的 Ratio | 目标实际采用的倍数 | 发生了什么？ |
+| --- | ---: | ---: | --- |
+| 逐词看 A | 1.50 | 1.20 | 已超过上界，继续提高 `A` 的概率不再增加这一项的收益。 |
+| 逐词看 C | 0.70 | 0.70 | 提高 `C` 的概率仍有收益。 |
+| 整步看 A、C | 1.05 | 1.05 | 联合动作没有触发裁剪，两个词都参与这一项的梯度更新。 |
+
+为什么 `0.70` 没有变成 `0.80`？因为 GRPO 会在原始目标和裁剪后的目标中取较小值。Advantage 为正时，`0.70 × Advantage` 更小，所以仍取原值。换成负 Advantage，裁剪起作用的方向也会改变。
+
+```python
+# 示例：只取这一步实际填入的 A、C，共用一个 advantage
+log_diff = new_logp - old_logp
+
+token_ratio = log_diff.exp()       # 两个比值：[1.50, 0.70]
+step_ratio = log_diff.sum().exp()  # 先加 log 概率差，再取指数：1.05
+
+def clipped_loss(ratio, advantage):
+    raw = ratio * advantage
+    clipped = ratio.clamp(0.8, 1.2) * advantage
+    return -torch.minimum(raw, clipped).mean()
+```
+
+关键在于**是逐词算比值、分别裁剪，还是先合成整步比值、只裁剪一次**。上面的数字只演示粒度差异。实际论文中，[d1](https://arxiv.org/abs/2504.12216) 和 [DiffuCoder](https://arxiv.org/abs/2506.20639) 使用逐词代理分数，[AGRPO](https://arxiv.org/abs/2510.04019) 则对真实轨迹中抽到的去噪动作打分。不能把前两者的代理比值直接相乘，就当作 AGRPO 的真实转移比值。
+
+##### 三、只算一个 Ratio 时，比较的是成品还是路径？
+
+```text:no-line-numbers
+路径 1   [M M M] → [A M M] → [A B M] → [A B C]
+路径 2   [M M M] → [M B C] ──────────→ [A B C]
+```
+
+**Sequence-level 看成品。** 两条路径都生成了 `ABC`，给定相同的 Prompt，关注的是同一个输出事件。[ESPO](https://arxiv.org/abs/2512.03759) 把整份回答视为一个动作，用 ELBO 近似序列对数似然，再对新旧分数之差做长度归一化。比如 100 个比值都为 1.1，直接连乘会得到约 13,781。长度归一化是为了缓解长序列下的极端数值。
+
+**Trajectory-level 看具体走法。** 第一条路径用了三步，第二条用了两步。如果关心模型选了什么顺序、花了多少轮，就不能只保留最终的 `ABC`。一种直接做法是把整条路径中各步的对数概率差加起来，再取指数。长轨迹的比值可能有很高的方差。
+
+```python
+# ESPO：每条回答一个长度归一化的代理比值
+sequence_ratio = ((new_elbo - old_elbo) / response_length).exp()
+
+# 完整路径比值示意：每一项对应实际发生的一步转移
+trajectory_ratio = (new_step_logp - old_step_logp).sum().exp()
+```
+
+两者都只得到一个数，但含义不同。利用轨迹也不一定要把所有步骤连乘：[AGRPO](https://arxiv.org/abs/2510.04019) 按步优化，[PACT](https://arxiv.org/abs/2610.17266) 则约束相邻状态之间的局部一致性。
+
+##### 四、四种粒度放在一起看
+
+| 优化粒度 | 开头 `ABCD` 例子里的比较单位 | Ratio 数量 | 主要取舍 |
+| --- | --- | ---: | --- |
+| Token-level | `A`、`B`、`C`、`D` | 4 | 每个词分别裁剪，但要注意打分是否来自真实生成状态。 |
+| Step-level | 同时填 `A、C`，再填 `B`，再填 `D` | 3 | 对应实际去噪决策，同一步里各词的变化可能抵消。 |
+| Sequence-level | 最终回答 `ABCD` | 1 | 直接评价成品，但通常需要序列似然代理。 |
+| Trajectory-level | 从全 Mask 到 `ABCD` 的完整路径 | 1（完整路径比值） | 保留生成顺序，长轨迹比值容易出现高方差。 |
+
+##### 五、对 SVG 来说，按对象打分和按对象优化是一回事吗？
+
+假设生成的 SVG 包含建筑、树、汽车，只有汽车轮胎画错了。这里其实有两个可以独立决定的问题：
+
+- **Policy Optimization：在哪里算 Ratio、在哪里裁剪？** 每个 Token 分开算，还是把同一对象的决策合起来算？
+- **Credit Assignment：哪些位置应该为轮胎错误负责？** 整份 SVG 共享一个 Advantage，还是给汽车对应的 Token 单独分配反馈？
+
+即使每个 Token 都有独立的 Ratio，也完全可能共享整张图的 Advantage。反过来，给汽车单独打分，也不要求把汽车的所有 Token 合成一个 Ratio。
+
+**按对象划分优化单元**是值得查新的研究设想。下一节 **5.2.4 Credit Assignment** 先看另一个问题：一份 SVG 有 10,000 个 Token，只有 100 个导致轮胎错误，怎样让这 100 个位置得到更有针对性的反馈？
 
 ## 06. Application {#application}
 
