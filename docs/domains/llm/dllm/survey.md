@@ -1935,8 +1935,11 @@ if not mask.any():
   - [5.2.2 Log Probability Estimation](#log-probability-estimation)
   - [5.2.3 Policy Optimization](#policy-optimization)
   - [5.2.4 Credit Assignment](#credit-assignment)
-- 5.3 Preference Optimization
-- 5.4 Distillation
+  - [5.2.5 Reward Modeling](#reward-modeling)
+  - [5.2.6 RL Training Efficiency](#rl-training-efficiency)
+  - [5.2.7 RL for Efficient Inference](#rl-efficient-inference)
+- [5.3 Preference Optimization](#preference-optimization)
+- [5.4 Distillation](#distillation)
 
 ### 5.1 Supervised Fine-Tuning：问题不遮，只给回答留空 {#sft}
 
@@ -2375,10 +2378,83 @@ trajectory_ratio = (new_step_logp - old_step_logp).sum().exp()
 
 **定位哪里看起来错了，和判断哪次决策造成了错误，是两件事。**
 
+#### 5.2.5 Reward Modeling：怎样判断生成结果好不好？ {#reward-modeling}
+
+沿用汽车轮胎的例子。**奖励建模**问「怎么判断轮胎画错了」，[信用分配](#credit-assignment)问「哪些生成决策应该为这个错误负责」。
+
+| 想评价什么？ | 可以用什么信号？ |
+| --- | --- |
+| 最终结果 | Outcome Reward：答案或任务是否完成。 |
+| 中间过程 | Process Reward：某一步去噪是否推动了任务进展。 |
+| 可执行性 | Verifiable Reward：程序能否运行，是否通过检查。 |
+| 偏好 | Preference Reward：两份结果中，用户更喜欢哪一份。 |
+| 视觉质量 | Visual Reward：将 SVG 渲染成图像，再评价画面。 |
+| 效率 | Efficiency Reward：生成花了多少步、等了多久。 |
+
+对照阅读：[d1](https://arxiv.org/abs/2504.12216) 从最终任务反馈学习，[PAPO](https://arxiv.org/abs/2606.08501) 关注步骤级奖励，[DACA-GRPO](https://arxiv.org/abs/2605.16342) 用去噪进展给已有学习信号加权。
+
+#### 5.2.6 RL Training Efficiency：怎样让训练更便宜？ {#rl-training-efficiency}
+
+训练一轮，先生成回答（Rollout），再评价结果、估计概率、更新策略。读论文时先看它省掉的是哪一步。
+
+| 方法 | 节省或复用了什么？ |
+| --- | --- |
+| [d1](https://arxiv.org/abs/2504.12216) | 全遮盖回答，用一次前向估计各位置的分数。 |
+| [Coupled-GRPO](https://arxiv.org/abs/2506.20639) | 两份互补掩码覆盖全部位置，提高打分时的上下文利用率，但比单次全遮盖多做前向。 |
+| [AGRPO](https://arxiv.org/abs/2510.04019) | 更新时只抽部分去噪步骤打分，不必遍历整条轨迹。 |
+| [DiSPO](https://arxiv.org/abs/2602.06462) | 复用缓存的 Logits，从同一状态采样多个候选，省去重复去噪。 |
+| [EGSPO-SA](https://arxiv.org/abs/2603.12554) | 用预测熵选择值得投入计算的去噪步骤。 |
+
+#### 5.2.7 RL for Efficient Inference：怎样让训练后的模型生成得更快？ {#rl-efficient-inference}
+
+上一节的 AGRPO 少算了几个步骤的梯度，不代表用户收到回答时模型也少走了几步。要缩短用户的等待时间，可以把生成过程中的三个选择作为学习目标：
+
+- **生成顺序**：哪些位置先确定，能给后面提供更多线索？
+- **并行度**：这一轮能可靠地确定几个 Token？
+- **停止时机**：再去噪一轮，质量提升还值得额外的等待吗？
+
+[DiffusionGemma 的 SD·RL](https://arxiv.org/abs/2608.00146) 将采样器蒸馏与强化学习结合，同时关注采样效率和任务表现。比较速度时要看实际延迟和生成质量，不能只数每轮处理了多少位置。
+
+### 5.3 Preference Optimization：两份结果哪份更好？ {#preference-optimization}
+
+同一个 Prompt 生成了两份 SVG，都能正常渲染。用户更喜欢 A，就把 A 标为 `chosen`，B 标为 `rejected`，训练模型相对更偏好 A。
+
+dLLM 的特殊困难仍是 [5.2.2 的概率估计](#log-probability-estimation)：同一份代码可能沿不同路径生成，不能直接照搬 AR 的逐词打分。看偏好优化方法时，可以按它比较的对象区分：用 ELBO 近似整份回答的得分，比较带噪状态下的恢复表现，或比较实际去噪轨迹。
+
+### 5.4 Distillation：迁移能力，还是减少去噪步数？ {#distillation}
+
+| 路线 | 想让学生模型学到什么？ |
+| --- | --- |
+| AR → dLLM | 迁移已有自回归模型的知识与任务能力。 |
+| dLLM → dLLM | 让较小的学生模型学习较大教师模型的能力。 |
+| 多步 → 少步 | 用更少的去噪前向得到接近教师质量的结果。 |
+
+少步生成可以对照三项工作：[NVIDIA Sigma](https://arxiv.org/abs/2610.02665) 将分布匹配蒸馏用于连续语言扩散；[DiffusionGemma](https://arxiv.org/abs/2608.00146) 联合优化采样器和任务奖励；[Few-Step Continuous dLLM](https://arxiv.org/abs/2609.04531) 直接研究少步甚至单步写代码。
+
 ## 06. Application {#application}
 
-- Reasoning
-- Coding
-- Multimodal Understanding
-- Unified Generation
-- Structured Generation / SVG
+| 方向 | 核心问题 | 代表工作与入口 |
+| --- | --- | --- |
+| 6.1 Reasoning | 数学、数独和规划任务中，能否先确定有把握的位置，再利用双向上下文补全其余部分？ | [LLaDA](https://arxiv.org/abs/2502.09992)、[Dream](https://arxiv.org/abs/2508.15487)、[d1](https://arxiv.org/abs/2504.12216) |
+| 6.2 Coding | 除了从头写程序，如何补全中间缺口、局部编辑和修正代码？ | Apple [DiffuCoder](https://arxiv.org/abs/2506.20639)、字节 [Stable-DiffCoder](https://arxiv.org/abs/2601.15892)、NVIDIA [Sigma](https://arxiv.org/abs/2610.02665) |
+| 6.3 Multimodal Understanding | 如何把图像或视频作为条件，让 dLLM 输出文本或代码？ | Google [DiffusionGemma](https://huggingface.co/google/diffusiongemma-26B-A4B-it)、NVIDIA [Nemotron-Labs-Diffusion-VLM](https://huggingface.co/nvidia/Nemotron-Labs-Diffusion-VLM-8B) |
+| 6.4 Unified Generation | 除了看图写文本，能否用扩散范式同时建模语言生成和视觉生成？ | [MMaDA](https://arxiv.org/abs/2505.15809)、[LLaDA 2.0 Uni](https://huggingface.co/inclusionAI/LLaDA2.0-Uni)、[NLD-Uni 站内笔记](/domains/rl-aigc/opd/nld-uni) |
+| [6.5 Structured Generation / SVG](#structured-generation-svg) | 能否利用视觉程序本身的结构进行并行生成和局部修改？ | SVG、HTML 动画、3D 场景代码 → [Code2Video](/research-map/code2video) |
+
+### 6.5 Structured Generation / SVG：回到最初的研究问题 {#structured-generation-svg}
+
+SVG 文件从上到下写成一串代码，但建筑、树和汽车未必需要按这个顺序画。**如果先确定全局布局，哪些对象能并行生成，哪些必须相互参考？**
+
+| 研究方向 | 需要验证的问题 |
+| --- | --- |
+| Scene-level Generation | 多个对象并行生成时，能否保持布局、遮挡和风格一致？ |
+| Structured Masking | 随机遮住 Token，还是按 `path`、对象或 `<g>` 分组遮盖？ |
+| Variable-length Generation | 不同对象需要的代码长度不同，怎样动态分配位置？ |
+| Local Editing | 轮胎画错后，能否只重写相关代码，保留其他对象？ |
+| Render-aware RL | 怎样把渲染结果转成代码生成模型能利用的奖励？ |
+| Efficient Generation | 减少 Token 数和去噪步数后，端到端延迟是否真的下降？ |
+| Credit Assignment | 怎样把视觉错误定位到对应的代码和生成步骤？ |
+
+这些是候选研究问题，还需要通过文献与实验验证。下一步调研 SVG 时，先看现有模型、训练数据、代码表示与评测基准，再判断 dLLM 相比 AR 的优势究竟在哪里。
+
+[Code2Video 专区](/research-map/code2video) · [实时可交互视频生成地图](/research-map/interactive-video)
