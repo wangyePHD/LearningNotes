@@ -1,32 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 396" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif">
-  <title id="title">单机八卡 RL：vLLM 评分器与训练分时复用显存</title>
-  <desc id="desc">单卡示意。评分器休眠时把权重搬到 CPU，丢弃 KV cache。训练阶段评分器只留池外残留；评分前训练端先释放临时显存，再将权重从 CPU 拷回并重新分配 KV。训练端常驻状态不会自动卸载。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 215" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif">
+  <title id="title">一批图怎么交接：先画、再打分、再让出显存</title>
+  <desc id="desc">在同一组显卡先画一批图，唤醒评分模型打分，打完让评分模型休眠并交还显存。分数收齐后，样本不够就再画，够了就更新模型。</desc>
   <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#365982"/></marker>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#496581"/></marker>
   </defs>
-  <rect x="1" y="1" width="918" height="394" rx="24" fill="#f7faff" stroke="#b9cce4" stroke-width="2"/>
-  <text x="32" y="43" font-size="23" font-weight="700" fill="#193455">一张卡如何在评分与训练之间交接</text>
-  <text x="32" y="70" font-size="14" fill="#476480">Level 1；八张卡各有一套。色块不按显存比例绘制。</text>
-  <g fill="#193455" font-size="17" font-weight="700" text-anchor="middle">
-    <text x="163" y="113">① 评分</text><text x="460" y="113">② 训练 / 生成样本</text><text x="757" y="113">③ 再次评分</text>
+  <rect x="1" y="1" width="838" height="213" rx="20" fill="#f8fbff" stroke="#b9cce4" stroke-width="2"/>
+  <text x="24" y="40" font-size="23" font-weight="700" fill="#193455">同一组显卡：画完再打分</text>
+  <rect x="24" y="62" width="177" height="102" rx="12" fill="#e6f1ff" stroke="#a4c4e9"/>
+  <rect x="229" y="62" width="177" height="102" rx="12" fill="#eee8ff" stroke="#bcace8"/>
+  <rect x="434" y="62" width="177" height="102" rx="12" fill="#fff0dc" stroke="#e2bc78"/>
+  <rect x="639" y="62" width="177" height="102" rx="12" fill="#e6f1ff" stroke="#a4c4e9"/>
+  <g fill="none" stroke="#496581" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M204 113H224"/><path d="M409 113H429"/><path d="M614 113H634"/>
   </g>
-  <g fill="#d8ebff" stroke="#91b8e5">
-    <rect x="42" y="130" width="242" height="43" rx="8"/><rect x="636" y="130" width="242" height="43" rx="8"/>
+  <g text-anchor="middle" fill="#193455" font-size="23" font-weight="700">
+    <text x="112.5" y="104">先画一批</text><text x="317.5" y="104">唤醒打分</text><text x="522.5" y="104">休眠让位</text><text x="727.5" y="104">决定下一步</text>
   </g>
-  <rect x="339" y="130" width="242" height="43" rx="8" fill="#ece5ff" stroke="#b9a4e5"/>
-  <g fill="#e2f3ec" stroke="#9ac7b6">
-    <rect x="42" y="182" width="242" height="40" rx="8"/><rect x="339" y="182" width="242" height="40" rx="8"/><rect x="636" y="182" width="242" height="40" rx="8"/>
+  <g text-anchor="middle" fill="#334e69" font-size="18">
+    <text x="112.5" y="140">评分器在休眠</text><text x="317.5" y="140">权重搬回显卡</text><text x="522.5" y="140">权重存回主机</text><text x="727.5" y="140">不够再画，够了更新</text>
   </g>
-  <g text-anchor="middle" font-size="14" fill="#193455">
-    <text x="163" y="157">GPU：权重 + 有效／待用 KV</text><text x="460" y="157">GPU：训练暂态 + 评分器残留</text><text x="757" y="157">GPU：旧权重 + 新分配 KV</text>
-    <text x="163" y="207">训练端仍可有常驻状态</text><text x="460" y="207">训练端常驻状态</text><text x="757" y="207">训练端仍可有常驻状态</text>
-  </g>
-  <path d="M163 233 V287 H329" fill="none" stroke="#365982" stroke-width="2" marker-end="url(#arrow)"/>
-  <path d="M591 287 H757 V233" fill="none" stroke="#365982" stroke-width="2" marker-end="url(#arrow)"/>
-  <rect x="339" y="266" width="242" height="43" rx="8" fill="#fff0d5" stroke="#d7af61"/>
-  <g text-anchor="middle" font-size="14" fill="#193455">
-    <text x="251" y="273">Sleep：权重下行</text><text x="460" y="293">CPU RAM：权重备份</text><text x="669" y="273">Wake：权重上行</text>
-    <text x="163" y="334">先排空请求；旧 KV 丢弃</text><text x="460" y="334">GPU 物理页让给训练</text><text x="757" y="334">先收走训练暂态；新请求重新 prefill</text>
-  </g>
-  <text x="460" y="370" font-size="13" text-anchor="middle" fill="#476480">训练端由训练框架自己管理，vLLM 只管理自己的显存池。</text>
+  <text x="24" y="196" fill="#334e69" font-size="17">只轮换评分器，训练模型不会被一起搬走。</text>
 </svg>

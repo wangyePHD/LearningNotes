@@ -44,7 +44,7 @@ $$
 
 | 工作 | 关注对象 | 研究问题 |
 |---|---|---|
-| [vLLM Sleep/Wake](./vllm-sleep-wake.md) | 显存分时复用 | 当评分与训练轮流运行时，怎样让它们安全地共用同一组 GPU？ |
+| [vLLM Sleep/Wake](./vllm-sleep-wake.md) | 单机画图与打分 | 只有一台机器时，怎么让画图模型和打分模型轮流用同一组显卡？ |
 | [CGPO](./cgpo.md) | Prompt 选择 | 哪些题值得采样？ |
 | DAPO（[Dynamic Sampling](./sara.md#refill)） | Batch 补采 | 如何保证每个 Batch 有足够的有效组？ |
 | [SARA](./sara.md) | 单题 Rollout 预算 | 需要付出多少采样成本，才能判断一道题是否值得学习？ |
