@@ -3114,6 +3114,51 @@ Completion 1
 
 这是一个非常容易混淆的地方。
 
+##### 一个 Prompt 生成 10 个回答，为什么评分时有 30 个输入？ {#rollout-to-scoring}
+
+**10 × 3 = 30**。但要区分两个阶段：
+
+**1. Rollout：生成回答**
+
+Group Size = 10，一个 Prompt 生成 10 个完整回答。
+
+**2. Log Prob Estimation：给回答评分**
+
+对每个已经生成的回答，构造三份输入：
+
+```text:no-line-numbers
+原始回答       A B C D E
+
+Full Mask     M M M M M
+Partial Mask  A M M D E
+Complement    M B C M M
+```
+
+所以，每次给这组回答评分时：
+
+```text:no-line-numbers
+1 个 Prompt
+    ↓
+10 个 Rollout
+    ↓
+10 × 3 = 30 个带噪输入
+    ↓
+模型 Forward
+    ↓
+合并为 10 份 Token-level Log Prob 估计
+    ↓
+GRPO Loss
+```
+
+这 30 个输入可以合并成一个 Batch 并行计算。
+
+两个细节：
+
+- 三份输入中，只有一份 Mask 是随机采样的，另外两份是确定性构造的。
+- **不会重新生成回答**，而是计算模型预测原始回答中各个 Token 的概率。
+
+所以更准确地说，**这篇论文后训练的核心创新不是如何 Rollout，而是 Rollout 完成后，如何高效、稳定地估计 Log Prob。**
+
 #### 7.5 Step 5：计算 GRPO Loss 并更新模型
 
 利用三份掩码估计：
