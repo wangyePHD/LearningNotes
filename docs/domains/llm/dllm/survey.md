@@ -1403,6 +1403,8 @@ LLaDA 直接监督（示例）  ■ □ ■ □ □ ■ □ ■
 
 这一节以 **Dream 7B** 为例，重点看它如何保留 AR 模型熟悉的预测位置，同时让每个位置都能参考右侧上下文。
 
+[公共基础笔记：用同一个例子串起双向注意力、Shift 和掩码去噪](./ar-to-diffusion.md) · [三个 Tensor 切片逐行看](./ar-to-diffusion.md#shift-slices)
+
 | 代表工作 | 重点看什么？ |
 | --- | --- |
 | [DiffuLLaMA](https://arxiv.org/abs/2410.17891) | 如何把预训练好的 GPT、LLaMA 转换为扩散模型？ |

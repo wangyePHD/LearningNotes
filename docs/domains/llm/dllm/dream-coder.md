@@ -114,6 +114,8 @@ class Transformer:
 
 ## Method {#method}
 
+[回顾公共基础：AR-to-Diffusion 的三个操作](./ar-to-diffusion.md) · [从标准的 1/t 加权去噪看训练代码](./ar-to-diffusion.md#training-step)
+
 ### Overview：方法部分重点学习的四个问题 {#method-overview}
 
 1. **自适应噪声调度（Pre-training）**：如何根据上下文调整不同 Token 的训练权重？
