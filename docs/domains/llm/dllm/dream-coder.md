@@ -111,3 +111,12 @@ class Transformer:
 **通过更加完善的预训练、SFT 和 RL 方案，缩小扩散模型与先进 AR 代码模型之间的性能差距。**
 
 这两个目标合起来，就是这篇论文的完整研究动机。
+
+## Method {#method}
+
+### Overview：方法部分重点学习的四个问题 {#method-overview}
+
+1. **自适应噪声调度（Pre-training）**：如何根据上下文调整不同 Token 的训练权重？
+2. **Random Truncation & Padding Penalty（SFT & Inference）**：如何减少 Padding 浪费，避免模型过早结束生成？
+3. **RL Data Curation（数据筛选）**：如何筛选高质量、难度合适的强化学习数据？
+4. **Improved GRPO（强化学习）**：如何通过 Clip-Higher、互补采样、无效样本替换等策略提升 RL 效果？
