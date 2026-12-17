@@ -21,13 +21,13 @@ const chapters = [
 
 # 00. Coding dLLM 研究地图
 
-[← dLLM 专区](./) · [通用综述](./survey.md) · [从 01 领域全景开始 →](./coding-01-landscape.md)
+[← dLLM 专区](./) · [逐篇阅读 · Paper List](./coding-reading.md) · [通用综述](./survey.md)
 
 **如何训练一个既具备强大编程能力，又能够高效并行生成代码的扩散语言模型？**
 
-以研究问题为主线，重点看**预训练和后训练**。点击分支进入对应章节，点击中心查看论文池。
+这张地图用于按主题查阅，点击分支进入对应章节。逐篇阅读请从 [DiffuCoder](./diffucoder.md) 开始，点击脑图中心可查看完整阅读顺序。
 
-<ResearchMindMap center="Coding dLLM" caption="核心论文池" target="#papers" :branches="chapters" />
+<ResearchMindMap center="Coding dLLM" caption="逐篇阅读" target="/domains/llm/dllm/coding-reading.html" :branches="chapters" />
 
 ## 学习路线
 
@@ -41,7 +41,7 @@ const chapters = [
 
 ## 核心论文池 {#papers}
 
-按 arXiv 首次提交时间倒序排列。**P0** 重点研究核心方法，**P1** 按问题选读。章节号对应上面的学习路线，不是论文阅读顺序。
+按 arXiv 首次提交时间倒序排列。P0、P1 是主题调研优先级，章节号对应上面的学习路线。必读与选读顺序见[逐篇阅读清单](./coding-reading.md)。
 
 | 日期 | 工作 | 团队 | 核心问题 | 章节 | 优先级 |
 | --- | --- | --- | --- | --- | --- |
