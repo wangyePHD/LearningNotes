@@ -3161,6 +3161,30 @@ GRPO Loss
 
 #### 7.5 Step 5：计算 GRPO Loss 并更新模型
 
+##### Old Policy 和 Current Policy 的 Log Prob 是怎么对齐的？ {#policy-mask-alignment}
+
+```text:no-line-numbers
+Rollout → ABCDE → Reward
+             ↓
+       构造三份相同的 Mask
+             │
+      ┌──────┴──────┐
+      ▼             ▼
+  Old Policy    Current Policy
+  不计算梯度       计算梯度
+      ↓             ↓
+  old_logps      new_logps
+      └──────┬──────┘
+             ↓
+           Ratio
+             ↓
+         GRPO Loss
+```
+
+**Old 和 Current 使用完全相同的回答、相同的 Mask、相同的预测条件。** 图中的「相同」指两边共用同一组 Mask：Full、Partial、Complement 各一份。
+
+DiffuCoder 在 Rollout 完成后，用这组 Mask 重新计算并缓存 `old_logps`；更新时，Current Policy 用对应的同一组 Mask 计算 `new_logps`。**两边的评分条件是对齐的，只是不再严格对应原始 Rollout 的生成轨迹。**
+
 利用三份掩码估计：
 
 ```text:no-line-numbers
