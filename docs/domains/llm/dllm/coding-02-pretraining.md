@@ -224,9 +224,24 @@ Token ID            3185     1731     11827
 
 为什么要区分这三步？假如模型原来用第 3185 行表示 `def`，现在让它读另一套词表里的 `750`，直接沿用旧表就会查到错误的那一行。**复用预训练权重时，片段与编号的对应关系很重要。**
 
-### 三、从 AR 转成 dLLM，需要重新训练 Tokenizer 吗？
+### 三、从 AR 转成 dLLM，需要重新训练 Tokenizer 吗？ {#tokenizer-reuse}
 
-**不一定。** 对同一段程序，分词器决定「有哪些位置」，训练目标决定「给模型看哪些内容、让它预测什么」。
+**通常不用。** 在这里核对的五个从 AR 模型转换而来的 dLLM 中，沿用原有的基础词表和切分规则是共同做法。这个判断针对已有 AR 权重的转换，不是说所有 dLLM 都必须这样设计。
+
+**Tokenizer 决定代码被切成哪些片段，生成方式决定这些片段按什么顺序确定。** 同一份切分可以用于两种不同的学习任务：
+
+```text:no-line-numbers
+                 源代码
+                   ↓
+               Tokenizer
+                   ↓
+               Token IDs
+                   │
+        ┌──────────┴──────────┐
+        ↓                     ↓
+       AR               Masked dLLM
+  读前缀，预测下一个词     遮住部分位置，恢复原词
+```
 
 仍然看上面函数的开头。假设要学习 `·add` 这个 Token：
 
@@ -244,14 +259,19 @@ Masked dLLM       [def] [MASK]  [(a] [,] [·b] [):] [↵]
 
 **对照字节的两个公开检查点。** 上表中的 Seed-Coder 与 Stable-DiffCoder 不仅对这个函数切分相同，公开配置中的预切分规则和 BPE 合并表也相同。比较 `model.vocab`，两份词表都含 155,121 项，差异在 ID `5`：原先预留的占位符在扩散模型中改为 `<[MASK_TOKEN]>`。普通代码片段仍沿用原来的编号。
 
-其他工作也可以按相同思路核对：
+**五个模型分别沿用了什么？**
 
-| 工作 | 从公开材料能确认什么？ |
-| --- | --- |
-| [DiffuCoder 7B Base](https://huggingface.co/apple/DiffuCoder-7B-Base/tree/main) 与 [Dream-Coder 7B Base](https://huggingface.co/Dream-org/Dream-Coder-v0-Base-7B/tree/main) | 两者的 `vocab.json` 与 Qwen2.5-Coder-7B 的基础词表相同。忽略文件版本头后，BPE 合并规则也一致。两者都配置了 `<\|mask\|>`。 |
-| [SC-dLLM，附录 A.1](https://arxiv.org/pdf/2612.16310#page=17) | 作者明确说明继承 AR 分词器，并注册专用的 Mask Token。 |
+| dLLM | AR 起点 | 公开材料能确认的分词策略 |
+| --- | --- | --- |
+| [DiffuCoder 7B Base](https://huggingface.co/apple/DiffuCoder-7B-Base/tree/main) | Qwen2.5-Coder-7B | 基础词表和 BPE 合并规则一致，配置了 `<\|mask\|>`。 |
+| [Dream-Coder 7B Base](https://huggingface.co/Dream-org/Dream-Coder-v0-Base-7B/tree/main) | Qwen2.5-Coder-7B | 同样沿用基础词表和 BPE 合并规则，配置了 `<\|mask\|>`。 |
+| [Stable-DiffCoder](https://huggingface.co/ByteDance-Seed/Stable-DiffCoder-8B-Instruct/tree/main) | Seed-Coder | 保留普通代码片段的编号和 BPE 规则，启用预留的 ID `5`。 |
+| [SC-dLLM，附录 A.1](https://arxiv.org/pdf/2612.16310#page=17) | Qwen2.5-Instruct | 作者明确说明继承 AR 分词器，并注册专用的 Mask Token。 |
+| [DiffusionGemma](https://huggingface.co/google/diffusiongemma-26B-A4B-it/tree/cd40195554d3cfcb56f34b9adfb66efc790ed5b6) | [Gemma 4 26B-A4B-IT](https://huggingface.co/google/gemma-4-26B-A4B-it/tree/4d7ae4984b7db7de8f8457170b3f1a419ee76d52) | 两个检查点的 `tokenizer.json` 文件相同，但 `tokenizer_config.json` 不同。它采用 [Uniform Diffusion](./survey.md#generative-paradigm)，从随机 Token 开始去噪。 |
 
-基础词表相同，不代表所有特殊标记和聊天模板都相同。也不能只凭 `[MASK]` 就把所有 dLLM 归为一类：[Uniform Diffusion](./survey.md#generative-paradigm) 可以从随机词表 Token 开始。
+**为什么优先复用？** 不妨再看 `def`。输入端，Embedding 按 ID 查向量；输出端，LM Head 按 ID 给每个候选片段打分。如果把 `def` 从 `3185` 改成 `750`，只换分词器而不调整模型，读入和输出时都可能对不上。沿用原编号，就能直接复用这两端已有的权重，降低转换成本，也少了一个比较 AR 与扩散训练时的干扰变量。
+
+**常用不等于最优。** 复用分词器说明转换模型时可以不换词表。专门为并行去噪设计的分词器能否带来更好的效果，仍然是开放问题。
 
 ### 四、Token 边界和程序结构有什么关系？
 
