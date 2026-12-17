@@ -76,31 +76,91 @@ def train(model, dataloader):
 
 这就是标题里的 *Understanding* 和 *Improving* 之间的联系：先研究模型实际怎样写代码，再据此设计适合扩散生成的后训练方法 **Coupled-GRPO**。
 
-## Method：DiffuCoder 是怎么训练出来的？ {#method}
+## Method · Section 3：DiffuCoder {#method}
 
-先看一条最能说明问题的曲线。把同一个模型在不同训练阶段的 HumanEval 分数连起来：
+这一章没有复杂的数学公式，主要介绍 DiffuCoder 是如何训练出来的，以及训练过程中发现了哪些问题。
 
-```text:no-line-numbers
-Qwen2.5-Coder-7B     61.6
-         ↓  ① 扩散适配预训练，65B Token
-                     39.0
-         ↓  ② 高质量代码 Mid-training，再训 65B Token
-DiffuCoder-Base      67.1
-         ↓  ③ 指令微调，436K 条样本
-DiffuCoder-Instruct  72.0
-         ↓  ④ Coupled-GRPO，21K 道题
-DiffuCoder + RL      73.2
-```
+我会结合正文和附录 B.1 一起讲，因为附录里有一些非常有价值的训练细节和实验结果。
 
-**为什么第一次训练 65B Token 后掉了 22.6 分，第二次训练 65B 却涨了 28.1 分？** 这两个阶段加起来就是摘要中的 130B Token，但用的数据很不一样。
+### 一、整体训练 Pipeline {#pipeline}
+
+📄 [原论文 Section 3，第 4 页](https://arxiv.org/pdf/2506.20639#page=4)
 
 ![DiffuCoder 论文 Figure 2：左侧是适配预训练、中间训练与指令微调，右侧是 Coupled-GRPO](./assets/diffucoder-fig2.png)
 
-*原图：[§3，Figure 2](https://arxiv.org/pdf/2506.20639#page=4)。先看左侧三列，沿着最下面的 Training Strategy 一行读：前两阶段主要将语料拼接后整段去噪，第三阶段改为保留指令、对回答去噪。右侧的互补掩码留到 §5。*
+*Figure 2：DiffuCoder 的四阶段训练流程。我们暂时只关注左边的训练流程，右边的 Coupled-GRPO 在第五章详细学习。*
 
-### Stage 1：从 AR 切换到扩散训练 {#adaptation}
+整个训练流程如下：
 
-作者加载 Qwen2.5-Coder-7B 的权重，沿用[上一篇 DiffuLLaMA 的适配思路](./diffullama.md#method)做 **Diffusion CPT（继续预训练）**：把输入的一部分词换成 `[MASK]`，训练模型恢复原词，同时逐步允许模型看右边。
+```text:no-line-numbers
+           Qwen2.5-Coder-7B
+                   │
+                   ▼
+    Stage 1：Adaptation Pre-training
+            扩散适配预训练
+               65B Tokens
+                   │
+                   ▼
+         Stage 2：Mid-training
+             中间训练阶段
+               65B Tokens
+                   │
+                   ▼
+           DiffuCoder-Base
+                   │
+                   ▼
+      Stage 3：Instruction Tuning
+              指令微调
+             436K Samples
+                   │
+                   ▼
+         DiffuCoder-Instruct
+                   │
+                   ▼
+        Stage 4：Coupled-GRPO
+              强化学习
+              21K Samples
+                   │
+                   ▼
+         DiffuCoder + RL
+```
+
+| 阶段 | 训练方式 | 数据量 | 核心目的 |
+|---|---|---:|---|
+| Stage 1 | Adaptation Pre-training | 65B Tokens | AR → Diffusion |
+| Stage 2 | Mid-training | 65B Tokens | 提升代码能力 |
+| Stage 3 | SFT | 436K Samples | 提升指令遵循能力 |
+| Stage 4 | RL | 21K Samples | 提升代码正确率 |
+
+我们逐个来看。
+
+---
+
+### 二、Stage 1：Adaptation Pre-training {#adaptation}
+
+这一阶段你应该非常熟悉了。
+
+因为它用的就是我们上一篇学习的 **[DiffuLLaMA 的技术路线](./diffullama.md#method)**。
+
+#### 2.1 模型初始化与转换
+
+```text:no-line-numbers
+Qwen2.5-Coder-7B-Base
+          ↓
+继承已有模型参数
+          ↓
+Causal Attention → Full Attention
+          ↓
+Next Token Prediction → Masked Diffusion
+          ↓
+Continued Pre-training
+```
+
+这里有一个细节：
+
+DiffuLLaMA 7B 为了使用 FlashAttention 2，放弃了 Attention Mask Annealing。
+
+但是 **DiffuCoder 重新使用了 Attention Mask Annealing，前 10,000 步逐渐开放双向注意力。**
 
 #### 注意力退火到底怎么实现？ {#attention-annealing}
 
@@ -142,48 +202,312 @@ weights = scores.softmax(dim=-1)
 [Apple 公开仓库](https://github.com/apple/ml-diffucoder)提供了推理和 RL 代码，未给出 Stage 1 的完整实现。上图和伪代码用 DiffuLLaMA 的公开实现解释退火原理，不能据此确认 Apple 的底层实现逐行相同。上一篇的 DiffuLLaMA 7B 实验直接切到全注意力，DiffuCoder 则明确用了退火。
 :::
 
-#### 准备了约 400B Token，为什么只训了 65B？
+#### 2.2 训练数据
 
-[附录 Table 3](https://arxiv.org/pdf/2506.20639#page=22) 区分了语料池大小与实际采样比例。代码部分通过 RefineCode 的索引从 Stack v2 取回原文。
+📄 [Appendix B.1，Table 3，第 22 页](https://arxiv.org/pdf/2506.20639#page=22)
 
-| 类型 | 数据来源 | 语料量 | 采样占比 |
-| --- | --- | ---: | ---: |
-| 代码 | RefineCode / Stack v2 | 330B | 78% |
-| 文本 | FineWeb 代码网页、DCLM 子集 | 55B + 33B | 20% |
-| 数学 | FineWeb 数学网页（采样权重 3） | 3B | 2% |
+作者构建了一个约 400B Tokens 的预训练数据池。
 
-Figure 2 的 **Packed Unconditional** 指把文本拼成训练序列，通常整段都可以加噪，不预先指定哪一段是问题、哪一段是回答。Stage 1 的上下文长度是 4096。另有两项小调整：1% 的数据随机截短，练习处理不同长度；另外 1% 随机选一段前缀保留原文，只给后面加噪。
+| 数据来源 | 数据类型 | 原始 Token 数量 | 采样比例 |
+|---|---|---:|---:|
+| RefineCode / Stack v2 | Code | 330B | 78% |
+| FineWeb Code Page | Text | 55B | 20%（合计） |
+| DCLM Subset | Text | 33B | ↑ |
+| FineWeb Math Page | Math | 3B | 2% |
 
-作者也尝试过把第一阶段训得更久，结果四项代码指标都更低，所以选择了 65B 的检查点。正文将长训实验写作 700B，下表按[附录 Table 4](https://arxiv.org/pdf/2506.20639#page=23) 的 720B 标注。
-
-### Stage 2：换一批代码，继续做同一道去噪题 {#mid-training}
-
-**Mid-training 仍是预训练。** 此时没有改成指令问答，也没有引入奖励。主要变化是换用 OpenCoder 约 16B Token 的精选语料，包括算法语料、高质量代码片段和代码教材等合成数据。重复约 4 轮，累计训练约 65B Token，得到 DiffuCoder-Base。
-
-这里的 *annealing data* 是预训练后期使用的精选数据，和前面逐步打开注意力连接的 *attention mask annealing* 是两件事。
-
-| 检查点 | HumanEval | HumanEval+ | MBPP | MBPP+ |
-| --- | ---: | ---: | ---: | ---: |
-| 原始 Qwen2.5-Coder | 61.6 | 51.8 | 75.9 | 61.4 |
-| Stage 1 训 65B，选用 | 39.0 | 31.7 | 48.4 | 38.3 |
-| Stage 1 训 720B，未选用 | 31.1 | 23.3 | 38.8 | 31.3 |
-| 从 Stage 1 的 65B 出发，再训 16B | 66.5 | 61.0 | 71.9 | 57.1 |
-| 同一起点，累计再训 65B | 67.1 | 60.4 | 74.2 | 60.9 |
-
-**最大的变化发生在换数据后的第一轮。** HumanEval 从 39.0 升到 66.5，已经超过原始 AR 的 61.6；再多训约三轮只升到 67.1，HumanEval+ 还略有回落。MBPP 则继续从 71.9 提升到 74.2。这几项任务并不同步。
-
-作者怀疑 Stage 1 的语料质量限制了收益。但两阶段的学习率等配置也变了，不能把这 27.5 个百分点全归因于数据质量。
-
-### Stage 3：SFT 时，哪些词不再加噪？ {#instruction-tuning}
-
-作者用 OpenCoder 的 436K 条指令数据，沿用 Qwen2.5-Coder 的对话模板。沿着 Figure 2 看，训练方式从 **Packed Unconditional** 变成 **Padded Conditional**：一条样本包含指令和回答，保留指令，给回答加噪，并补齐长度。
+最终数据配比：
 
 ```text:no-line-numbers
-指令（始终可读）   写一个函数，返回两个数的和。
-原始回答           def add(a, b): return a + b
-带噪回答           def [M](a, b): [M] a + [M]
-需要恢复的词           add         return    b
+Code    ███████████████████████████████████████  78%
+Text    ██████████                               20%
+Math    █                                         2%
 ```
+
+虽然是一个代码模型，但是依然保留了一部分自然语言和数学数据。
+
+数据比例参考了 Qwen2.5-Coder 和 OpenCoder。
+
+*数据处理细节：代码部分通过 RefineCode 的索引从 Stack v2 取回原文。数学网页的采样权重为 3，所以原始 Token 数量占比和训练采样占比不同。*
+
+#### 2.3 训练配置
+
+| 参数 | 配置 |
+|---|---|
+| 初始化模型 | Qwen2.5-Coder-7B |
+| GPU | 80 × H100 |
+| 训练时间 | 40 Hours |
+| 实际训练 Tokens | 65B |
+| Training Steps | 100,000 |
+| Context Length | 4096 |
+| Batch Size / GPU | 2 |
+| Precision | BF16 |
+| 分布式训练 | Full-shard FSDP |
+| Optimizer | Adam |
+| Learning Rate | 2e-5 |
+| LR Warmup | 20,000 Steps |
+| Attention Mask Annealing | 10,000 Steps |
+| LR Schedule | Cosine Decay |
+
+按满长估算，`80 × 2 × 4096 × 100,000 ≈ 65.5B`。前 10K 步在放开注意力连接，前 20K 步还在提高学习率，这两个过程同时进行。
+
+此外，作者还进行了两个比较小的训练策略调整：
+
+- 随机截断 1% 的数据，增强模型处理不同长度输入的能力。
+- 对另外 1% 的数据随机选择一个前缀作为条件，保持该前缀不被加噪。
+
+第二个操作可以理解为：
+
+```text:no-line-numbers
+普通预训练：
+
+原文      A B C D E F G H
+加噪      M B M D M F G M
+
+
+条件预训练：
+
+原文      A B C | D E F G H
+加噪      A B C | M E M G M
+          └───┘
+        保留前缀
+```
+
+---
+
+#### 2.4 一个非常反直觉的实验 ⭐
+
+作者在正文中提到：
+
+> We observed that training with 700B tokens in Stage 1 led to worse performance than using only 65B tokens on the downstream validation sets.
+
+**Stage 1 训练更多的数据，模型性能反而下降了。**
+
+来看具体结果。
+
+📄 [Appendix B.1，Table 4，第 23 页](https://arxiv.org/pdf/2506.20639#page=23)
+
+| 模型 | HumanEval | HumanEval+ | MBPP | MBPP+ |
+|---|---:|---:|---:|---:|
+| 原始 Qwen2.5-Coder | **61.6** | **51.8** | **75.9** | **61.4** |
+| Stage 1（65B） | 39.0 | 31.7 | 48.4 | 38.3 |
+| Stage 1（720B） | 31.1 | 23.3 | 38.8 | 31.3 |
+
+*正文将长训实验写作 700B，表格按附录 Table 4 的 720B 标注。*
+
+注意两个现象：
+
+**第一个：从 AR 转换成 Diffusion 后，代码能力大幅下降。**
+
+HumanEval 从 61.6 掉到了 39.0。
+
+**第二个：继续增加训练数据量并没有解决这个问题。**
+
+训练量增加了约 11 倍，HumanEval 反而从 39.0 掉到了 31.1。
+
+因此作者最终选择了 Early Stopping，只训练 65B Tokens。
+
+##### 为什么会这样？
+
+原文给出的解释比较谨慎：
+
+> With a higher-quality pre-training corpus, we might have reached different conclusions.
+
+作者怀疑与预训练语料的质量有关。
+
+但论文并没有通过严格实验确定具体原因。
+
+**这也就引出了下一个非常重要的阶段——Mid-training。**
+
+---
+
+### 三、Stage 2：Mid-training ⭐ {#mid-training}
+
+我认为这是第三章最值得关注的部分之一。
+
+#### 3.1 什么是 Mid-training？
+
+它是介于 Pre-training 和 Post-training 之间的一个训练阶段。
+
+```text:no-line-numbers
+Pre-training
+    │
+    │ 大规模、通用、相对嘈杂的数据
+    ▼
+Mid-training
+    │
+    │ 高质量、精选、针对性更强的数据
+    ▼
+Post-training
+    │
+    │ SFT / RL
+    ▼
+Final Model
+```
+
+本质上，它在这里依然属于继续预训练。
+
+没有改变扩散训练目标，主要改变了训练数据和训练配置。
+
+作者将这个阶段称为 **Annealing Phase（退火阶段）**，参考了 OpenCoder 的训练方案。
+
+注意，这里的 Annealing 和之前的 Attention Mask Annealing 不是一回事。
+
+#### 3.2 使用了什么数据？
+
+作者使用了 OpenCoder 提供的约 16B Tokens 高质量代码数据。
+
+主要包括：
+
+- Algorithmic Corpus：算法类语料。
+- High-quality Code Snippets：高质量代码片段。
+- Code Textbooks：代码教科书。
+- Synthetic Data：合成数据。
+
+然后将这些数据重复训练约 4 个 Epoch。
+
+$$
+16B\times4\approx65B
+$$
+
+#### 3.3 训练配置
+
+| 参数 | Stage 1 | Stage 2 |
+|---|---|---|
+| 数据 | 大规模混合语料 | 高质量精选代码 |
+| 数据池规模 | 约 400B | 约 16B |
+| 实际训练量 | 65B | 65B |
+| Epoch | 不足一轮 | 约 4 轮 |
+| 最大 LR | 2e-5 | 1e-5 |
+| Warmup | 20K | 2K |
+| GPU | 80 × H100 | 64 × A100 |
+| 时间 | 40 Hours | 90 Hours |
+| 训练目标 | Masked Diffusion | Masked Diffusion |
+
+*GPU 配置采用附录 B.1 的详细记录，正文笼统描述为 H100。*
+
+#### 3.4 Mid-training 到底有多重要？
+
+直接看实验结果。
+
+| 模型 | HumanEval | HumanEval+ | MBPP | MBPP+ |
+|---|---:|---:|---:|---:|
+| 原始 Qwen2.5-Coder | 61.6 | 51.8 | **75.9** | **61.4** |
+| Stage 1（65B） | 39.0 | 31.7 | 48.4 | 38.3 |
+| Stage 1（720B） | 31.1 | 23.3 | 38.8 | 31.3 |
+| Stage 2（16B） | 66.5 | **61.0** | 71.9 | 57.1 |
+| Stage 2（65B） | **67.1** | 60.4 | 74.2 | 60.9 |
+
+这个结果非常有意思。
+
+##### HumanEval 性能变化
+
+```text:no-line-numbers
+Qwen2.5-Coder     ███████████████████████████████    61.6
+                                ↓
+Stage 1 (65B)     ████████████████████               39.0
+                                ↓
+Stage 2 (16B)     █████████████████████████████████  66.5
+                                ↓
+Stage 2 (65B)     ██████████████████████████████████ 67.1
+```
+
+仅仅增加了第一轮 16B Tokens 的高质量 Mid-training：
+
+- HumanEval：39.0 → 66.5，**+27.5**
+- HumanEval+：31.7 → 61.0，**+29.3**
+- MBPP：48.4 → 71.9，**+23.5**
+- MBPP+：38.3 → 57.1，**+18.8**
+
+而且 HumanEval 已经超过了原始 AR 模型。
+
+##### 我的理解
+
+这组实验至少说明，在 DiffuCoder 当前的训练方案下，盲目扩大 Stage 1 的训练量，远不如切换到高质量的 Mid-training 阶段有效。
+
+但还不能把提升完全归因于数据质量，因为两个阶段的学习率、训练进度等因素也发生了变化。
+
+至此，作者得到了：
+
+**DiffuCoder-7B-Base。**
+
+我们之前在 Abstract 看到的 130B Tokens，就是：
+
+$$
+\underbrace{65B}_{Stage\ 1}+
+\underbrace{65B}_{Stage\ 2}
+=130B
+$$
+
+---
+
+### 四、Stage 3：Instruction Tuning {#instruction-tuning}
+
+得到 Base Model 之后，作者使用 OpenCoder 的指令数据进行 SFT。
+
+#### 4.1 和预训练有什么区别？
+
+之前的预训练主要是：
+
+```text:no-line-numbers
+完整文本：
+
+A B C D E F G H
+
+随机加噪：
+
+A M C M E M G H
+
+计算 Loss：
+
+  ↑   ↑   ↑
+```
+
+SFT 则是：
+
+```text:no-line-numbers
+          Prompt                  Response
+    ┌──────────────┐       ┌──────────────────┐
+
+    A  B  C  D             E  F  G  H  I  J
+    A  B  C  D             M  F  M  H  I  M
+                           ↑     ↑        ↑
+
+      不进行加噪              加噪并计算 Loss
+```
+
+例如：
+
+```python:no-line-numbers
+# User Prompt（始终保持干净）
+Write a Python function to add two numbers.
+
+# Assistant Response（随机 Mask）
+def [MASK](a, b):
+    [MASK] a + [MASK]
+```
+
+模型需要根据完整的用户指令与部分可见的回答，恢复被遮盖的内容。
+
+作者称其为 Classifier-Free Guidance SFT。
+
+#### 4.2 训练数据
+
+| 配置 | 内容 |
+|---|---|
+| Dataset | OpenCoder SFT |
+| Samples | 436K |
+| Epochs | 5 |
+| Chat Template | Qwen2.5-Coder |
+| Training Strategy | Padded Conditional |
+
+这里对照 Figure 2 可以发现：
+
+- Stage 1、2：Packed Unconditional。
+- Stage 3：Padded Conditional。
+
+也就是从主要进行无条件的文本去噪，转向根据用户指令进行条件去噪。
+
+**Packed** 指把文本拼成训练序列，**Padded** 则是将样本补齐到指定长度。
 
 这里的 **Conditional Mask** 控制哪些词可以被加噪，不是把注意力重新改回单向。简化为位置选择就是：
 
@@ -195,36 +519,98 @@ xt = torch.where(mask, MASK_ID, x0)
 
 作者没有一开始就把所有样本都切到这种模式。第 1 个 epoch 逐步引入条件掩码，后 4 个 epoch 使用固定长度 2048，并训练新的 Padding Token 来控制生成长度。论文没有给出第 1 轮过渡的具体概率曲线。
 
-#### 同一批 SFT 数据，为什么作者还要继续做 RL？
+---
 
-看[Table 1](https://arxiv.org/pdf/2506.20639#page=5) 的 `Qwen2.5-Coder+SFT`，而不是官方 `Qwen2.5-Coder-Instruct`。前者才是作者用**相同指令数据**训练的 AR 对照组。
+#### 4.3 SFT 阶段发现了一个新问题 ⭐
 
-| 指标 | AR：Base → SFT | DiffuCoder：Base → SFT |
-| --- | --- | --- |
-| HumanEval | 61.6 → 82.9（+21.3） | 67.1 → 72.0（+4.9） |
-| HumanEval+ | 51.8 → 75.6（+23.8） | 60.4 → 65.2（+4.8） |
-| MBPP | 75.9 → 80.1（+4.2） | 74.2 → 75.1（+0.9） |
-| MBPP+ | 61.4 → 66.1（+4.7） | 60.9 → 61.9（+1.0） |
-| EvalPlus | 56.6 → 70.9（+14.3） | 60.6 → 63.6（+3.0） |
-| 论文报告的平均分 | 52.2 → 61.3（+9.1） | 52.6 → 53.7（+1.1） |
+作者使用了相同的 SFT 数据，分别训练：
 
-**Base 阶段平均分只差 0.4 分，SFT 后却是 AR 领先 7.6 分。** 这说明在本文的训练方案下，DiffuCoder 从同一批指令数据中得到的收益更小。第三章没有确定原因，这也是作者继续探索 RL 的直接动机。
+- 原始 Qwen2.5-Coder（AR）
+- DiffuCoder（Diffusion）
 
-### Stage 4：用可执行的测试用例提供奖励 {#rl-training}
+结果如下。
+
+📄 [Table 1，第 5 页](https://arxiv.org/pdf/2506.20639#page=5)
+
+*这里的 AR + SFT 对应 `Qwen2.5-Coder+SFT`，而不是官方 `Qwen2.5-Coder-Instruct`。前者才是作者用相同指令数据训练的 AR 对照组。*
+
+| Benchmark | AR Base | AR + SFT | DLM Base | DLM + SFT |
+|---|---:|---:|---:|---:|
+| HumanEval | 61.6 | **82.9** | 67.1 | 72.0 |
+| HumanEval+ | 51.8 | **75.6** | 60.4 | 65.2 |
+| MBPP | 75.9 | **80.1** | 74.2 | 75.1 |
+| MBPP+ | 61.4 | **66.1** | 60.9 | 61.9 |
+| EvalPlus | 56.6 | **70.9** | 60.6 | 63.6 |
+| Average | 52.2 | **61.3** | 52.6 | 53.7 |
+
+单独看 SFT 带来的提升：
+
+| Benchmark | AR 提升 | Diffusion 提升 |
+|---|---:|---:|
+| HumanEval | +21.3 | +4.9 |
+| HumanEval+ | +23.8 | +4.8 |
+| MBPP | +4.2 | +0.9 |
+| MBPP+ | +4.7 | +1.0 |
+| EvalPlus | +14.3 | +3.0 |
+| Average | **+9.1** | **+1.1** |
+
+发现问题了吗？
+
+```text:no-line-numbers
+                 Base          SFT
+                  │             │
+AR               52.2 ───────→ 61.3  (+9.1)
+
+Diffusion        52.6 ───────→ 53.7  (+1.1)
+```
+
+明明 Base Model 阶段两者能力基本相当。
+
+甚至在 HumanEval 上，DiffuCoder 的起点还更高。
+
+**但是经过相同数据的 SFT 之后，AR 模型获得了远大于 Diffusion 模型的性能提升。**
+
+作者在正文中明确指出：
+
+> This improvement gap between AR and dLLMs at the instruction-tuning stage motivates us to explore RL-based post-training methods.
+
+正是这种指令微调阶段的性能提升差距，促使作者进一步探索基于强化学习的后训练方法。
+
+---
+
+### 五、Stage 4：Coupled-GRPO {#rl-training}
+
+这个阶段第三章只是简单介绍，详细技术留到第五章。
+
+| 配置 | 内容 |
+|---|---|
+| 初始化 | DiffuCoder-Instruct |
+| Dataset | AceCoder-87K |
+| 筛选后数据 | 21K 困难样本 |
+| Reward 依据 | 可验证的代码测试用例 |
+| RL Algorithm | Coupled-GRPO |
+| Codebase | Open-R1 |
 
 作者从 AceCoder-87K 中根据参考解法的测试通过率筛题，关注平均通过率低、通过率方差大的题目，最终选出 21K 道有可验证测试用例的难题。训练时从 DiffuCoder-Instruct 出发，每题采样 10 个回答，在 E2B 沙箱运行代码并验证奖励。主表采用训练 1 轮的结果。
 
-| 指标 | SFT | SFT + Coupled-GRPO |
-| --- | ---: | ---: |
-| HumanEval / HumanEval+ | 72.0 / 65.2 | 73.2 / 68.3 |
-| MBPP / MBPP+ | 75.1 / 61.9 | 78.6 / 67.5 |
-| EvalPlus | 63.6 | 67.9 |
-| BigCodeBench-C Full / Hard | 35.7 / 12.2 | 40.4 / 10.8 |
-| 平均分 | 53.7 | 56.5 |
+最终结果：
 
-RL 带来了进一步提升，但 BigCodeBench Hard 反而下降。最终平均分 56.5 超过了原始 AR Base 的 52.2，仍低于相同指令数据训练的 AR + SFT 的 61.3。
+| Benchmark | SFT | SFT + RL |
+|---|---:|---:|
+| HumanEval | 72.0 | **73.2** |
+| HumanEval+ | 65.2 | **68.3** |
+| MBPP | 75.1 | **78.6** |
+| MBPP+ | 61.9 | **67.5** |
+| EvalPlus | 63.6 | **67.9** |
+| Average | 53.7 | **56.5** |
 
-### 四阶段训练配置速查 {#training-config}
+RL 确实带来了进一步提升。
+
+不过在综合平均分上，依然没有追上使用相同 SFT 数据训练的 AR 模型。
+
+*分项看，BigCodeBench-C Full 从 35.7 提升到 40.4，Hard 则从 12.2 降到 10.8。*
+
+#### 四阶段训练配置速查 {#training-config}
 
 按[附录 B.1，第 22–24 页](https://arxiv.org/pdf/2506.20639#page=22) 记录。正文概述与附录的 GPU 描述有出入，这里采用逐阶段列出的硬件与耗时。
 
@@ -237,6 +623,29 @@ RL 带来了进一步提升，但 BigCodeBench Hard 反而下降。最终平均�
 | GPU | 80 × H100 | 64 × A100 | 64 × H100 | 8 × H100 |
 | 实际耗时 | 约 40 小时 | 约 90 小时 | 约 24 小时 | 约 40 小时 |
 
-Stage 1 每张卡每步处理 2 条序列。按满长估算，`80 × 2 × 4096 × 100,000 ≈ 65.5B`。其中前 10K 步在放开注意力连接，前 20K 步还在提高学习率，这两个过程同时进行。
+---
 
-**第三章留下的问题：** 如果不靠小块解码强制模型从左到右写代码，RL 采样时模型到底会先写哪里？这就是第四章要观察的生成行为。
+### 六、第三章总结：完整的性能演化 {#performance-summary}
+
+我觉得可以用这一张表概括整个第三章的训练过程。
+
+| 训练阶段 | HumanEval | 相对上一阶段 |
+|---|---:|---:|
+| Qwen2.5-Coder-7B | 61.6 | — |
+| Stage 1：Diffusion CPT | 39.0 | 🔴 −22.6 |
+| Stage 2：Mid-training | 67.1 | 🟢 +28.1 |
+| Stage 3：SFT | 72.0 | 🟢 +4.9 |
+| Stage 4：RL | 73.2 | 🟢 +1.2 |
+| 对照组：Qwen2.5-Coder + SFT | 82.9 | — |
+
+第三章最值得记住的三个发现：
+
+1. **AR-to-Diffusion 的转换过程中，可能出现明显的能力损失。** 增加普通预训练数据量不一定能解决这个问题。
+2. **高质量 Mid-training 非常重要。** 它帮助 DiffuCoder 恢复了代码能力，甚至在部分任务上超过原始 AR 模型。
+3. **Diffusion 模型从 SFT 中获得的收益明显弱于 AR 模型。** 这成为作者进一步研究强化学习的直接动机。
+
+不过作者并没有立刻开始设计 RL 算法，而是先退一步思考：
+
+**既然我们要对 Diffusion 模型进行强化学习，那么它究竟是按照什么顺序生成代码的？它的探索空间与 AR 模型有什么区别？**
+
+这就自然过渡到了第四章——**Understanding Mask Diffusion Models Based on DiffuCoder**。
