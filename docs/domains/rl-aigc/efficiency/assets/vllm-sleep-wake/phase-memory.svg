@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 396" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif">
+  <title id="title">单机八卡 RL：vLLM 评分器与训练分时复用显存</title>
+  <desc id="desc">单卡示意。评分器休眠时把权重搬到 CPU，丢弃 KV cache。训练阶段评分器只留池外残留；评分前训练端先释放临时显存，再将权重从 CPU 拷回并重新分配 KV。训练端常驻状态不会自动卸载。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#365982"/></marker>
+  </defs>
+  <rect x="1" y="1" width="918" height="394" rx="24" fill="#f7faff" stroke="#b9cce4" stroke-width="2"/>
+  <text x="32" y="43" font-size="23" font-weight="700" fill="#193455">一张卡如何在评分与训练之间交接</text>
+  <text x="32" y="70" font-size="14" fill="#476480">Level 1；八张卡各有一套。色块不按显存比例绘制。</text>
+  <g fill="#193455" font-size="17" font-weight="700" text-anchor="middle">
+    <text x="163" y="113">① 评分</text><text x="460" y="113">② 训练 / 生成样本</text><text x="757" y="113">③ 再次评分</text>
+  </g>
+  <g fill="#d8ebff" stroke="#91b8e5">
+    <rect x="42" y="130" width="242" height="43" rx="8"/><rect x="636" y="130" width="242" height="43" rx="8"/>
+  </g>
+  <rect x="339" y="130" width="242" height="43" rx="8" fill="#ece5ff" stroke="#b9a4e5"/>
+  <g fill="#e2f3ec" stroke="#9ac7b6">
+    <rect x="42" y="182" width="242" height="40" rx="8"/><rect x="339" y="182" width="242" height="40" rx="8"/><rect x="636" y="182" width="242" height="40" rx="8"/>
+  </g>
+  <g text-anchor="middle" font-size="14" fill="#193455">
+    <text x="163" y="157">GPU：权重 + 有效／待用 KV</text><text x="460" y="157">GPU：训练暂态 + 评分器残留</text><text x="757" y="157">GPU：旧权重 + 新分配 KV</text>
+    <text x="163" y="207">训练端仍可有常驻状态</text><text x="460" y="207">训练端常驻状态</text><text x="757" y="207">训练端仍可有常驻状态</text>
+  </g>
+  <path d="M163 233 V287 H329" fill="none" stroke="#365982" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M591 287 H757 V233" fill="none" stroke="#365982" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="339" y="266" width="242" height="43" rx="8" fill="#fff0d5" stroke="#d7af61"/>
+  <g text-anchor="middle" font-size="14" fill="#193455">
+    <text x="251" y="273">Sleep：权重下行</text><text x="460" y="293">CPU RAM：权重备份</text><text x="669" y="273">Wake：权重上行</text>
+    <text x="163" y="334">先排空请求；旧 KV 丢弃</text><text x="460" y="334">GPU 物理页让给训练</text><text x="757" y="334">先收走训练暂态；新请求重新 prefill</text>
+  </g>
+  <text x="460" y="370" font-size="13" text-anchor="middle" fill="#476480">训练端由训练框架自己管理，vLLM 只管理自己的显存池。</text>
+</svg>
