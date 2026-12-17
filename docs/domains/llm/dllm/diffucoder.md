@@ -649,3 +649,1335 @@ RL 确实带来了进一步提升。
 **既然我们要对 Diffusion 模型进行强化学习，那么它究竟是按照什么顺序生成代码的？它的探索空间与 AR 模型有什么区别？**
 
 这就自然过渡到了第四章——**Understanding Mask Diffusion Models Based on DiffuCoder**。
+
+## 第四章：Understanding Mask Diffusion Models Based on DiffuCoder（基于 DiffuCoder 理解掩码扩散模型） {#decoding}
+
+这一章非常有意思。前三章主要是在构建模型，而这一章作者真正开始研究扩散语言模型的生成机制。
+
+我会结合论文原图、具体的 Token 生成示例、实验结果以及附录进行讲解。
+
+### 一、这一章究竟想研究什么？ {#decoding-questions}
+
+📄 [原论文 Section 4，第 5–8 页](https://arxiv.org/pdf/2506.20639#page=5)
+
+在正式开始之前，我们先思考一个问题。
+
+我们之前一直说，Diffusion Language Model 相比 AR 模型最大的区别之一，就是它可以任意顺序生成 Token。
+
+但是，**允许模型任意顺序生成，是否意味着模型真的会任意顺序生成？**
+
+假设我们希望生成以下序列：
+
+```text:no-line-numbers
+A B C D E F G H
+```
+
+理论上，我们期待的是：
+
+```text:no-line-numbers
+Step 0    M M M M M M M M
+Step 1    A M M M M M M H
+Step 2    A M M D M M G H
+Step 3    A B M D M F G H
+Step 4    A B C D E F G H
+```
+
+但实际上，模型可能是这样生成的：
+
+```text:no-line-numbers
+Step 0    M M M M M M M M
+Step 1    A B M M M M M M
+Step 2    A B C D M M M M
+Step 3    A B C D E F M M
+Step 4    A B C D E F G H
+```
+
+甚至可能是：
+
+```text:no-line-numbers
+Step 0    M M M M M M M M
+Step 1    A M M M M M M M
+Step 2    A B M M M M M M
+Step 3    A B C M M M M M
+Step 4    A B C D M M M M
+...
+Step 8    A B C D E F G H
+```
+
+第三种情况虽然使用的是 Diffusion 模型，但生成顺序实际上已经和 AR 一样了。
+
+目前许多 dLLM 为了保证生成质量，都会采用：
+
+- Low-confidence Remasking（低置信度重新掩码）。
+- Semi-AR Decoding（半自回归解码）。
+- Diffusion Steps 等于 Generation Length。
+
+最后一种设置在本文的解码方案中意味着每一步只确定一个 Token。
+
+那么就产生了一个非常值得研究的问题：
+
+**我们费了这么大的力气，把 AR 模型改造成扩散模型，它到底有没有真正摆脱自回归生成的习惯？**
+
+因此，作者希望回答以下三个问题：
+
+| 研究问题 | 具体内容 |
+|---|---|
+| Q1 | dLLM 的实际生成顺序与 AR 有什么区别？ |
+| Q2 | 数学、代码等不同类型的数据，会影响生成顺序吗？ |
+| Q3 | 随着预训练、Mid-training、SFT、RL 的进行，生成顺序会发生怎样的变化？ |
+
+为了回答这些问题，首先需要设计一个能够衡量生成顺序的指标。
+
+---
+
+### 二、Section 4.1：Autoregressive-ness in Generation {#ar-ness}
+
+**如何定量衡量一个扩散模型有多像 AR 模型？**
+
+作者提出了两个指标：
+
+- **Local AR-ness：局部自回归程度。**
+- **Global AR-ness：全局自回归程度。**
+
+这两个指标非常简单，但是设计得很巧妙。
+
+#### 2.1 先理解一下模型究竟是怎么选择生成位置的
+
+假设我们需要生成五个 Token。
+
+```text:no-line-numbers
+位置       1     2     3     4     5
+输入       M     M     M     M     M
+```
+
+经过一次 Transformer Forward，模型会同时预测所有位置的 Token。
+
+假设预测结果如下：
+
+| 位置 | 预测 Token | Confidence |
+|---|---|---:|
+| 1 | A | 0.85 |
+| 2 | B | 0.32 |
+| 3 | C | 0.45 |
+| 4 | D | 0.21 |
+| 5 | E | **0.96** |
+
+如果我们采用 Low-confidence Remasking，并且每一步只确定一个 Token，那么就会保留置信度最高的位置。
+
+```text:no-line-numbers
+模型预测      A    B    C    D    E
+置信度       .85  .32  .45  .21  .96
+                                  ↑
+重新 Mask     M    M    M    M    E
+```
+
+下一轮重新进行预测。
+
+```text:no-line-numbers
+输入          M    M    M    M    E
+模型预测      A    B    C    D    -
+置信度       .92  .41  .57  .68   -
+              ↑
+重新 Mask     A    M    M    M    E
+```
+
+假设最终的生成过程是：
+
+```text:no-line-numbers
+Step 0    M M M M M
+Step 1    M M M M E
+Step 2    A M M M E
+Step 3    A B M M E
+Step 4    A B M D E
+Step 5    A B C D E
+```
+
+那么我们就可以记录下每一步实际确定的 Token 位置：
+
+$$
+P=[5,1,2,4,3]
+$$
+
+而标准 AR 模型的生成位置始终是：
+
+$$
+P_{AR}=[1,2,3,4,5]
+$$
+
+**作者的 AR-ness 指标，本质上就是研究这个位置序列 $P$ 的规律。**
+
+它不关心生成的具体 Token 是什么，而是关心 Token 是按照什么顺序生成的。
+
+---
+
+#### 2.2 Local AR-ness：是否连续预测下一个 Token？ {#local-ar-ness}
+
+先看论文原图。
+
+![Figure 3 右侧：首次去噪的置信度分布，以及 Local 和 Global AR-ness 的填空示例](./assets/diffucoder-fig3-right.png)
+
+*[Figure 3 右侧原图](https://arxiv.org/pdf/2506.20639#page=6)。我们先只看下面的 (b)，上面的 (a) 是后面要讲的 Entropy Sink。*
+
+假设当前已经生成的内容是：
+
+```text:no-line-numbers
+[M] love dogs and [M]
+```
+
+并且上一步刚刚生成的 Token 是 `and`。
+
+那么下一步有两个选择：
+
+```text:no-line-numbers
+选择一：
+
+[M] love dogs and cats
+                  ↑
+            紧接着上一个位置
+
+
+选择二：
+
+ I  love dogs and [M]
+ ↑
+回到最左边填空
+```
+
+对于 Local AR-ness 来说：
+
+- 选择一：符合 AR 的局部生成规律。
+- 选择二：不符合 AR 的局部生成规律。
+
+因为它只关心：
+
+**你这一次生成的位置，是不是上一次生成位置的下一个位置？**
+
+##### 举个具体例子
+
+假设生成顺序为：
+
+```text:no-line-numbers
+P = [3, 4, 5, 1, 2, 6]
+```
+
+对应的生成过程：
+
+```text:no-line-numbers
+Step 0    M M M M M M
+Step 1    M M C M M M
+Step 2    M M C D M M
+Step 3    M M C D E M
+Step 4    A M C D E M
+Step 5    A B C D E M
+Step 6    A B C D E F
+```
+
+我们逐步判断：
+
+| 上一个生成位置 | 当前生成位置 | 是否连续向右？ |
+|---:|---:|---|
+| 3 | 4 | ✅ |
+| 4 | 5 | ✅ |
+| 5 | 1 | ❌ |
+| 1 | 2 | ✅ |
+| 2 | 6 | ❌ |
+
+如果只统计具有前一步的五次转移，那么：
+
+$$
+\text{Local AR-ness@1}=\frac{3}{5}=60\%
+$$
+
+##### 那么 @k 是什么意思？
+
+@k 用于衡量模型维持连续生成的能力。
+
+| 指标 | 判断条件 | 示例 |
+|---|---|---|
+| Local AR-ness@1 | 连续向右生成一步 | 3 → 4 |
+| Local AR-ness@2 | 连续向右生成两步 | 3 → 4 → 5 |
+| Local AR-ness@3 | 连续向右生成三步 | 3 → 4 → 5 → 6 |
+| Local AR-ness@4 | 连续向右生成四步 | 3 → 4 → 5 → 6 → 7 |
+
+显然，随着 k 增大，要求会越来越严格。
+
+因此：
+
+**Local AR-ness 通常随着 k 的增加而下降。**
+
+简化的计算代码：
+
+```python
+def local_arness(order, k=1):
+    count = 0
+
+    for t in range(k, len(order)):
+        window = order[t-k:t+1]
+
+        if all(window[i+1] == window[i] + 1
+               for i in range(k)):
+            count += 1
+
+    return count / (len(order) - k)
+```
+
+这里为了直观理解，采用有效窗口数量作为分母。[论文附录 A.2](https://arxiv.org/pdf/2506.20639#page=19) 的公式写的是按总步数 $T$ 归一化，首 k 步的边界处理需要相应约定。
+
+---
+
+#### 2.3 Global AR-ness：是否优先填充最左边的空位？ {#global-ar-ness}
+
+Global AR-ness 关注的是另外一件事情。
+
+还是刚才的例子：
+
+```text:no-line-numbers
+[M] love dogs and [M]
+```
+
+假设上一步生成的是 `and`。
+
+```text:no-line-numbers
+Local AR-ness 偏好的选择：
+
+[M] love dogs and cats
+                  ↑
+
+
+Global AR-ness 偏好的选择：
+
+ I  love dogs and [M]
+ ↑
+```
+
+Global AR-ness 根本不关心上一步生成了什么位置。
+
+它只关心：
+
+**在当前所有尚未填充的 MASK 中，你是不是优先填充最左边的那个？**
+
+##### 举个具体例子
+
+假设生成顺序还是：
+
+```text:no-line-numbers
+P = [3, 4, 5, 1, 2, 6]
+```
+
+| Step | 剩余 Mask 位置 | 当前选择 | 是否选择最左边？ |
+|---|---|---:|---|
+| 1 | 1, 2, 3, 4, 5, 6 | 3 | ❌ |
+| 2 | 1, 2, 4, 5, 6 | 4 | ❌ |
+| 3 | 1, 2, 5, 6 | 5 | ❌ |
+| 4 | 1, 2, 6 | 1 | ✅ |
+| 5 | 2, 6 | 2 | ✅ |
+| 6 | 6 | 6 | ✅ |
+
+因此：
+
+$$
+\text{Global AR-ness@1}=\frac{3}{6}=50\%
+$$
+
+##### Global AR-ness@k 又是什么？
+
+假设当前剩余的 Mask 位置是：
+
+```text:no-line-numbers
+[2, 5, 7, 8, 10]
+```
+
+| 指标 | 符合条件的位置 |
+|---|---|
+| Global AR-ness@1 | 2 |
+| Global AR-ness@2 | 2、5 |
+| Global AR-ness@3 | 2、5、7 |
+| Global AR-ness@4 | 2、5、7、8 |
+
+k 越大，判断条件越宽松。
+
+因此：
+
+**Global AR-ness 随着 k 的增加而上升或保持不变。**
+
+简化代码：
+
+```python
+def global_arness(order, k=1):
+
+    remaining = sorted(order)
+    count = 0
+
+    for pos in order:
+
+        if pos in remaining[:k]:
+            count += 1
+
+        remaining.remove(pos)
+
+    return count / len(order)
+```
+
+---
+
+#### 2.4 为什么需要两个指标？⭐
+
+这是理解这一节最关键的地方。
+
+考虑以下三种生成顺序。
+
+##### 情况 A：标准 AR
+
+```text:no-line-numbers
+1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
+```
+
+- Local AR-ness 高。
+- Global AR-ness 高。
+
+##### 情况 B：先写后半段，再写前半段
+
+```text:no-line-numbers
+5 → 6 → 7 → 8 → 1 → 2 → 3 → 4
+```
+
+```text:no-line-numbers
+M M M M E M M M
+M M M M E F M M
+M M M M E F G M
+M M M M E F G H
+A M M M E F G H
+A B M M E F G H
+A B C M E F G H
+A B C D E F G H
+```
+
+- Local AR-ness 很高，因为每个局部片段内部基本连续。
+- Global AR-ness 相对较低，因为不优先生成最左边的内容。
+
+##### 情况 C：高度非顺序生成
+
+```text:no-line-numbers
+5 → 2 → 8 → 4 → 7 → 3 → 1 → 6
+```
+
+- Local AR-ness 低。
+- Global AR-ness 低。
+
+所以，两个指标衡量的维度是不同的。
+
+| 指标 | 核心问题 |
+|---|---|
+| Local AR-ness | 是否具有局部连续生成的习惯？ |
+| Global AR-ness | 是否具有整体从左到右生成的习惯？ |
+
+一个模型完全可以在局部遵循 AR 的生成规律，同时在全局进行非顺序生成。
+
+这对代码生成尤其有意义，因为代码可能先确定某个局部模块，再跳转到另一个模块，而每个模块内部仍然具有很强的顺序依赖。
+
+---
+
+### 三、Section 4.2：Decoding Analysis {#decoding-analysis}
+
+设计好指标之后，作者开始真正做实验。
+
+📄 [原论文 Figure 3、Figure 4，第 6 页](https://arxiv.org/pdf/2506.20639#page=6)
+
+#### 3.1 实验设置
+
+| 参数 | 设置 |
+|---|---|
+| 模型 | LLaDA、Dream、DiffuCoder |
+| 解码策略 | Low-confidence Remasking |
+| Sequence Length | 512 |
+| Diffusion Steps | 512 |
+| 数学任务 | GSM8K，8-shot |
+| 代码任务 | HumanEval，Zero-shot |
+
+注意：
+
+这里特意设置了：
+
+$$
+\text{Diffusion Steps}=\text{Sequence Length}=512
+$$
+
+也就是说，每一步只确定一个 Token。
+
+**作者此时不是为了研究并行生成速度，而是为了排除并行生成的干扰，单独研究模型选择生成位置的规律。**
+
+---
+
+#### 3.2 实验一：从零训练和从 AR 转换的模型，有什么区别？
+
+作者比较了两条技术路线：
+
+| 模型 | 模型来源 |
+|---|---|
+| LLaDA | 从零训练的 dLLM |
+| Dream | 从 AR 模型转换 |
+| DiffuCoder | 从 AR 模型转换 |
+
+看 [Figure 3 左侧四张曲线图](https://arxiv.org/pdf/2506.20639#page=6)。
+
+![Figure 3 左侧：上排是 Local，下排是 Global；左列是 LLaDA，右列是从 AR 适配的模型。橙色实线代表代码，粉色虚线代表数学](./assets/diffucoder-fig3-left.png)
+
+其中 Adapted DLM 在数学任务上使用 Dream，代码任务上使用 DiffuCoder Stage 1（65B）。
+
+按照原图读数，下面以代码生成任务为例：
+
+| 指标 | LLaDA | DiffuCoder Stage 1 |
+|---|---:|---:|
+| Local AR-ness@1 | 约 0.24 | 约 0.67 |
+| Global AR-ness@1 | 约 0.15 | 约 0.26 |
+
+以上是根据曲线读取的近似值。
+
+作者得到了两个结论。
+
+##### 结论一：dLLM 的确具有非自回归生成能力
+
+因为标准 AR 的两个指标理论上都是 100%。
+
+而扩散模型并不总是选择：
+
+- 上一个 Token 的下一个位置。
+- 当前最左边的 Mask 位置。
+
+这说明它确实具备更灵活的生成顺序。
+
+##### 结论二：从 AR 转换的模型，具有更强的 AR 偏好
+
+原文：
+
+> Empirically, adapted dLLMs tend to exhibit stronger AR-ness than those trained from scratch.
+
+直观理解就是：
+
+```text:no-line-numbers
+从零训练的 dLLM：
+
+Random Initialization
+          ↓
+Diffusion Training
+          ↓
+较弱的 AR 偏好
+
+
+从 AR 转换的 dLLM：
+
+AR Pre-training
+          ↓
+已经学习大量从左到右的依赖关系
+          ↓
+Diffusion Training
+          ↓
+仍然保留较强的 AR 偏好
+```
+
+作者认为，这可能是因为模型继承了原始 AR 预训练中学习到的从左到右的 Token 依赖关系。
+
+不过这不是严格控制所有变量的实验，因此不能把全部差异都归因于初始化方式。
+
+---
+
+#### 3.3 实验二：数学和代码的生成顺序一样吗？
+
+作者发现：
+
+> Code generation has a lower mean and higher variance in global AR-ness.
+
+即代码生成具有：
+
+- 更低的 Global AR-ness 平均值。
+- 更高的 Global AR-ness 方差。
+
+这意味着模型在写代码时，更容易先生成靠后的 Token，把某些靠前的位置留到最后再填。
+
+##### 为什么数学和代码会有这种差异？
+
+作者给出的解释是，数学推理通常具有较强的顺序性。
+
+例如：
+
+```text:no-line-numbers
+已知条件
+    ↓
+推导中间变量
+    ↓
+代入公式
+    ↓
+计算结果
+    ↓
+最终答案
+```
+
+而代码具有更明显的结构性。
+
+例如：
+
+```python
+def calculate_sum(numbers):
+    [MASK]
+
+    for num in numbers:
+        [MASK]
+
+    return total
+```
+
+即使中间的逻辑还没有完成，也可以先确定：
+
+```python
+return total
+```
+
+再回过头来补：
+
+```python
+total = 0
+```
+
+以及：
+
+```python
+total += num
+```
+
+因此，代码更容易出现全局非顺序、局部连续的生成模式。
+
+注意，这是作者对实验现象的解释，并非已经证明模型具备了真正的全局规划能力。
+
+---
+
+#### 3.4 实验三：不同训练阶段如何改变 AR-ness？⭐⭐⭐ {#ar-ness-stages}
+
+我认为这是第四章最值得关注的实验之一。
+
+📄 [Figure 4，第 6 页](https://arxiv.org/pdf/2506.20639#page=6)
+
+![Figure 4：随着扩散适配预训练、Mid-training、SFT 和强化学习进行，Local 与 Global AR-ness 的变化](./assets/diffucoder-fig4.png)
+
+作者把我们第三章刚刚学习的四个训练阶段全部拿出来，观察 AR-ness 是怎么变化的。
+
+原图由两行四列组成：
+
+```text:no-line-numbers
+              Stage 1     Stage 2     Stage 3       Stage 4
+               CPT         Mid          SFT           RL
+
+Local          曲线图       曲线图       曲线图        曲线图
+
+Global         曲线图       曲线图       曲线图        曲线图
+```
+
+##### Stage 1：Adaptation Pre-training
+
+比较两个不同的检查点：
+
+- 65B Tokens
+- 约 700B Tokens
+
+作者发现：
+
+**随着 Stage 1 训练量增加，模型的 AR-ness 反而上升了。**
+
+同时，结合[第三章的实验](./diffucoder.md#adaptation)：
+
+| 模型 | AR-ness | HumanEval |
+|---|---|---:|
+| Stage 1（65B） | 相对较低 | 39.0 |
+| Stage 1（720B） | 相对较高 | 31.1 |
+
+也就是说：
+
+```text:no-line-numbers
+更多的普通扩散预训练
+          ↓
+更强的自回归生成偏好
+          ↓
+与此同时，代码性能反而下降
+```
+
+这里非常反直觉。
+
+我们原本可能认为，扩散预训练时间越长，模型就会逐渐摆脱原始 AR 模型的生成习惯。
+
+但实际结果并非如此。
+
+作者怀疑这与数据质量有关，尚未给出确定解释。
+
+##### Stage 2：Mid-training
+
+换成高质量代码数据之后，作者观察到：
+
+- 第一轮训练后，模型具有非常强的 AR 偏好。
+- 随着进一步训练，AR-ness 开始下降。
+- 部分代码任务的性能继续提升。
+
+| 模型 | HumanEval | MBPP |
+|---|---:|---:|
+| Stage 2（16B，约 1 Epoch） | 66.5 | 71.9 |
+| Stage 2（65B，约 4 Epoch） | 67.1 | 74.2 |
+
+作者认为，随着模型反复学习高质量数据，它开始捕获超越纯 AR 顺序的 Token 依赖关系。
+
+##### Stage 3：Instruction Tuning
+
+类似的现象也出现在 SFT 阶段。
+
+| 模型 | HumanEval |
+|---|---:|
+| SFT 1 Epoch | 67.1 |
+| SFT 5 Epoch | 72.0 |
+
+随着指令训练的进行，模型性能提升，部分 AR-ness 指标出现下降，不过整体仍然维持较强的自回归偏好。
+
+##### Stage 4：Coupled-GRPO
+
+这里出现了一个很有意思的现象。
+
+经过强化学习后：
+
+- Global AR-ness 明显下降，尤其是 Global AR-ness@1。
+- Local AR-ness 仍然很高，部分指标甚至有所上升。
+- 代码生成性能得到提升。
+- 减少推理步数时，部分基准的性能损失更小。
+
+特别注意前两点。
+
+这说明模型并不是简单地让所有 Token 的生成顺序都变得更加随机。
+
+它可能表现出这样一种模式：
+
+```text:no-line-numbers
+RL 之前：
+
+1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
+
+
+RL 之后（示意）：
+
+5 → 6 → 7 → 8 → 1 → 2 → 3 → 4
+```
+
+仍然保留局部连续性，但是全局生成顺序更加自由。
+
+这是我根据两个指标变化给出的直观解释。
+
+##### 这一组实验的核心 Insight
+
+**AR-ness 并不是由模型架构完全决定的，它还会随着训练数据、训练阶段和优化方法发生变化。**
+
+同时，AR-ness 并不是越低越好。
+
+过强的顺序依赖会限制并行解码空间，但适当的顺序依赖又可能帮助模型保证局部代码的连贯性。
+
+---
+
+### 四、Entropy Sink：为什么扩散模型依然偏好从左到右？⭐⭐⭐ {#entropy-sink}
+
+这是这篇论文发现的一个重要现象。
+
+我们之前已经知道：
+
+- 模型使用 Full Attention。
+- 每个位置都可以看到其他位置。
+- 理论上允许任意顺序生成。
+- 但是实际上仍然存在明显的 AR 偏好。
+
+**为什么？**
+
+作者决定直接观察模型第一次 Forward 时，每个位置的 Confidence。
+
+#### 4.1 实验是怎么做的？
+
+假设用户输入一个 Prompt：
+
+```text:no-line-numbers
+Write a Python function to add two numbers.
+```
+
+模型初始化为：
+
+```text:no-line-numbers
+         Prompt                Completion
+    ┌──────────────┐    ┌─────────────────────┐
+
+    Write a ...         M M M M M M M M M M
+```
+
+注意，此时回答部分全部是 MASK。
+
+模型还没有生成任何回答 Token。
+
+然后执行一次 Forward：
+
+```python
+logits = model(input_ids).logits
+```
+
+得到所有位置的预测概率分布。
+
+假设我们用最大预测概率作为 Confidence 的示意：
+
+```python
+probs = logits.softmax(dim=-1)
+
+confidence = probs.max(dim=-1).values
+```
+
+此时，我们就可以观察：
+
+**模型在完全没有生成回答的情况下，对哪些位置最有把握？**
+
+---
+
+#### 4.2 作者发现了什么？
+
+重新看一下 Figure 3(a)。
+
+![Figure 3(a)：首步去噪时，LLaDA 的最大概率和 Dream 的负熵在靠近前缀的位置更高](./assets/diffucoder-fig3-right.png)
+
+这次我们看上面的两张图。
+
+- 第一张：LLaDA。
+- 第二张：Dream。
+- 横轴：待生成序列中的 Token 位置。
+- 纵轴：模型对当前位置预测的置信程度。
+
+LLaDA 使用概率相关的置信度，Dream 使用负熵。
+
+作者发现，置信度呈现出一个非常明显的 **L 型分布**。
+
+可以简化成：
+
+```text:no-line-numbers
+Confidence
+    ↑
+1.0 │ █
+    │ █
+0.8 │ █ █
+    │ █ █
+0.6 │ █ █ █
+    │ █ █ █
+0.4 │ █ █ █ █
+    │ █ █ █ █
+0.2 │ █ █ █ █ █ █ █ █ █ █ █ █ █ █ █
+    └──────────────────────────────────→
+      1 2 3 4 5 6 7 8 9 ...       512
+                 Token Position
+```
+
+越靠近 Prompt 的位置，模型通常越有信心。
+
+而远处的 Token，置信度整体更低。
+
+作者将这个现象称为：
+
+**Entropy Sink（熵汇）。**
+
+---
+
+#### 4.3 为什么会产生 Entropy Sink？
+
+先直观理解一下什么是 Entropy。
+
+假设模型需要预测：
+
+```python
+def add(a, b):
+    [MASK]
+```
+
+模型预测结果：
+
+| Token | 概率 |
+|---|---:|
+| return | 0.95 |
+| if | 0.02 |
+| for | 0.02 |
+| 其他 | 0.01 |
+
+模型非常确定应该生成 `return`。
+
+这就是低熵。
+
+而如果模型需要预测回答中很远的一个位置：
+
+```text:no-line-numbers
+def add(a, b):
+    [M] [M] [M] [M] ... [M]
+                         ↑
+```
+
+预测结果可能是：
+
+| Token | 概率 |
+|---|---:|
+| a | 0.20 |
+| b | 0.18 |
+| + | 0.15 |
+| return | 0.12 |
+| 其他 | 0.35 |
+
+模型没有把握。
+
+这就是高熵。
+
+对于概率分布而言，熵的计算方式为：
+
+$$
+H(p)=-\sum_i p_i\log p_i
+$$
+
+你只需要记住：
+
+| 状态 | Entropy | Confidence |
+|---|---|---|
+| 模型非常确定 | 低 | 高 |
+| 模型非常不确定 | 高 | 低 |
+
+Dream 使用负熵作为置信度：
+
+$$
+\text{Confidence}=-H(p)
+$$
+
+因此负熵越接近 0，代表模型越确定。
+
+---
+
+#### 4.4 Entropy Sink 如何导致 AR 偏好？
+
+这是整个现象最重要的逻辑。
+
+假设初始状态为：
+
+```text:no-line-numbers
+Prompt | M    M    M    M    M    M
+```
+
+第一次 Forward：
+
+```text:no-line-numbers
+位置       1     2     3     4     5     6
+置信度    .95   .52   .31   .24   .20   .18
+           ↑
+         选择位置1
+```
+
+得到：
+
+```text:no-line-numbers
+Prompt | A    M    M    M    M    M
+```
+
+第二次 Forward，已经生成的 A 又为后面的位置提供了新的上下文。
+
+```text:no-line-numbers
+位置       1     2     3     4     5     6
+置信度     -    .93   .48   .29   .21   .18
+                 ↑
+               选择位置2
+```
+
+第三次：
+
+```text:no-line-numbers
+Prompt | A    B    M    M    M    M
+
+置信度     -     -    .91   .46   .28   .21
+                       ↑
+                     选择位置3
+```
+
+最终：
+
+```text:no-line-numbers
+A → AB → ABC → ABCD → ABCDE
+```
+
+发现没有？
+
+**即使我们没有人为施加 Causal Attention，模型也可能自然地表现出从左到右的生成行为。**
+
+整个逻辑是：
+
+```text:no-line-numbers
+接近已有上下文的位置
+          ↓
+预测不确定性更低
+          ↓
+Confidence 更高
+          ↓
+Low-confidence Remasking 优先保留这些位置
+          ↓
+形成新的连续上下文
+          ↓
+继续优先预测相邻 Token
+          ↓
+表现出 AR Bias
+```
+
+这就是作者对 Entropy Sink 和 AR Bias 之间关系的解释。
+
+##### 这里需要区分实验事实与作者假设
+
+**实验事实：**
+
+第一次 Forward 时，靠近 Prompt 的位置具有明显更高的置信度，呈现 L 型分布。
+
+**作者假设：**
+
+这些位置具有更强的位置相关信号和更近的上下文，因此更容易预测，进一步导致自回归偏好。
+
+作者还怀疑这个现象可能与 Attention Sink 有关，但是明确指出其根本原因仍需要进一步验证。
+
+所以不能直接把 Entropy Sink 和 Attention Sink 当成同一个东西。
+
+---
+
+### 五、Section 4.3：Generation Diversity {#generation-diversity}
+
+现在作者已经发现：
+
+- dLLM 的确可以任意顺序生成。
+- 但是受到置信度分布的影响，它仍然具有 AR Bias。
+- 不同训练阶段可以改变这种 Bias。
+
+那么有没有一种更简单的方式，不重新训练模型，就能改变它的生成顺序？
+
+答案是：
+
+**调整 Sampling Temperature。**
+
+---
+
+#### 5.1 Temperature 在 AR 和 Diffusion 中有什么区别？
+
+标准采样公式：
+
+$$
+p_i=\frac{\exp(z_i/\tau)}{\sum_j\exp(z_j/\tau)}
+$$
+
+其中 $\tau$ 是采样温度。
+
+- 低温度：概率分布更加尖锐，倾向选择高概率 Token。
+- 高温度：概率分布更加平坦，允许更多探索。
+
+这些你应该已经熟悉了。
+
+但是在 Diffusion Language Model 中，Temperature 还可能影响另外一个维度。
+
+##### AR 模型
+
+无论 Temperature 多高，它都必须预测当前位置的下一个 Token。
+
+```text:no-line-numbers
+Temperature = 0.2
+
+A → B → C → D → E
+
+
+Temperature = 1.2
+
+A → F → C → G → E
+```
+
+改变的是生成内容。
+
+而生成位置永远都是：
+
+```text:no-line-numbers
+1 → 2 → 3 → 4 → 5
+```
+
+##### Diffusion 模型
+
+当 Temperature 改变时，采样得到的候选 Token、置信度以及后续上下文都有可能发生变化。
+
+```text:no-line-numbers
+Temperature = 0.2
+
+生成顺序：1 → 2 → 3 → 4 → 5
+
+
+Temperature = 1.2
+
+生成顺序：1 → 5 → 3 → 4 → 2
+```
+
+因此：
+
+| 影响因素 | AR | Diffusion |
+|---|---|---|
+| Token Selection | ✅ | ✅ |
+| Token Generation Order | ❌ | ✅ |
+
+**AR 的 Temperature 主要影响生成什么，而 dLLM 的 Temperature 还可能影响先生成哪里。**
+
+这是论文非常重要的一个发现。
+
+---
+
+#### 5.2 直接观察真实的代码生成过程 ⭐ {#temperature-examples}
+
+作者在附录中展示了非常直观的可视化结果。
+
+📄 [Appendix C.2，Figure 10，第 26 页](https://arxiv.org/pdf/2506.20639#page=26)
+
+下面两张图对应相同的代码生成任务。
+
+颜色代表 Token 被确定的先后顺序：
+
+🔴 红色 → 🟡 黄色 → 🟢 绿色 → 🔵 蓝色 → 🟣 紫色
+
+红色最早，紫色最晚。
+
+##### Temperature = 0.2
+
+![Figure 10 左侧：温度 0.2，代码颜色从上到下基本由红色过渡到紫色](./assets/diffucoder-fig10-low.png)
+
+仔细观察颜色变化。
+
+从上到下基本是：
+
+```text:no-line-numbers
+红色：Import、函数定义
+黄色：Docstring
+绿色：示例
+蓝色：函数实现
+紫色：结束符、Padding
+```
+
+整体上呈现非常明显的从左到右、从上到下的生成规律。
+
+##### Temperature = 1.2
+
+![Figure 10 右侧：温度 1.2，末尾的蓝色 Padding 早于部分紫色函数实现确定](./assets/diffucoder-fig10-high.png)
+
+这一次非常有意思。
+
+观察代码末尾的 Padding，与中间的函数实现部分。
+
+- 底部的 Padding 已经变成蓝色。
+- 中间的关键代码实现反而是紫色。
+- 某些靠后的位置比前面的位置更早确定。
+
+也就是说，模型可能先确定了生成长度等外围信息，之后再补充关键实现。
+
+**提高 Temperature 后，模型明显不再严格遵循从左到右的生成规律。**
+
+不过这两张图只是具体样例，更有说服力的是下面的统计实验。
+
+---
+
+#### 5.3 Temperature 对 AR-ness 的影响
+
+📄 [Figure 5，第 7 页](https://arxiv.org/pdf/2506.20639#page=7)
+
+![Figure 5：左侧比较温度 0.2 和 1.0 下的 AR-ness，右侧比较不同温度下的 pass@k 曲线](./assets/diffucoder-fig5.png)
+
+看左侧四张曲线图。
+
+作者比较了：
+
+- Temperature = 0.2
+- Temperature = 1.0
+
+对于 DiffuCoder-Instruct，根据原图近似读数：
+
+| 指标 | Temp = 0.2 | Temp = 1.0 |
+|---|---:|---:|
+| Local AR-ness@1 | 约 95% | 约 70% |
+| Global AR-ness@1 | 约 95% | 约 10% |
+
+尤其是 Global AR-ness，下降非常明显。
+
+这意味着高温度下，模型虽然仍然具有较强的局部连续生成习惯，但已经很少坚持优先填充最左边的空位。
+
+而这个效果不需要额外训练。
+
+---
+
+### 六、提高 Temperature 有什么实际价值？ {#pass-at-k}
+
+如果提高 Temperature 只是让模型生成得更加随机，却导致正确率下降，那似乎并没有什么意义。
+
+所以作者接下来研究了两个指标：
+
+- **Pass@1**：生成一次，代码通过测试的概率。
+- **Pass@10**：生成十次，至少有一次通过测试的概率。
+
+#### 6.1 为什么要同时研究 Pass@1 和 Pass@10？
+
+假设有两个模型。
+
+##### 模型 A：生成非常稳定，但是缺少多样性
+
+```text:no-line-numbers
+同一题采样 10 次：
+
+❌ ❌ ❌ ❌ ❌ ❌ ❌ ❌ ❌ ❌
+```
+
+它反复生成同一个错误答案。
+
+##### 模型 B：生成更加多样化
+
+```text:no-line-numbers
+同一题采样 10 次：
+
+❌ ❌ ✅ ❌ ❌ ❌ ✅ ❌ ❌ ❌
+```
+
+虽然它大部分时候仍然无法回答正确，但是至少能生成正确的解决方案。
+
+对 RL 来说，模型 B 提供了可以强化的成功样本。
+
+这也是为什么作者要研究模型的探索能力。
+
+---
+
+#### 6.2 实验结果
+
+📄 [Figure 6，第 8 页](https://arxiv.org/pdf/2506.20639#page=8)
+
+![Figure 6：DiffuCoder Base 和 Instruct 在 HumanEval、HumanEval+ 上不同采样温度下的 Pass@1 与 Pass@10](./assets/diffucoder-fig6.png)
+
+直接看 DiffuCoder-Instruct 的实验结果。
+
+##### HumanEval
+
+| Temperature | Pass@1 | Pass@10 |
+|---|---:|---:|
+| 0.2 | **72.0** | — |
+| 1.0 | 50.4 | 82.9 |
+| 1.2 | 47.7 | **86.0** |
+
+##### HumanEval+
+
+| Temperature | Pass@1 | Pass@10 |
+|---|---:|---:|
+| 0.2 | **65.2** | — |
+| 1.0 | 45.7 | 77.4 |
+| 1.2 | 43.7 | **81.1** |
+
+*Figure 6 没有单独列出温度 0.2 的 Pass@10。*
+
+这个结果非常有意思。
+
+以 HumanEval 为例：
+
+```text:no-line-numbers
+低温度 0.2：
+
+Pass@1     ████████████████████████████████████       72.0
+
+
+高温度 1.2：
+
+Pass@1     ████████████████████████                   47.7
+
+Pass@10    ███████████████████████████████████████████ 86.0
+```
+
+虽然提高温度之后，模型单次生成的正确率明显降低。
+
+但是，通过多次采样，它能够解决更多的问题。
+
+Figure 5 右侧的曲线也说明，较低温度下 Pass@k 随 k 增大而带来的收益有限；适当提高温度之后，这种收益明显增大。温度也并非越高越好。
+
+---
+
+### 七、为什么这个发现自然引出了强化学习？ {#exploration-and-rl}
+
+现在我们站在作者的角度思考。
+
+DiffuCoder-Instruct 在 HumanEval 上：
+
+```text:no-line-numbers
+低温度单次生成正确率：72%
+
+高温度十次采样覆盖率：86%
+```
+
+这意味着在部分低温单次生成难以解决的问题上，模型通过进一步探索，能够找到正确的代码。
+
+那么有没有办法让模型以后更倾向于生成这些成功答案？
+
+```text:no-line-numbers
+             DiffuCoder-Instruct
+                      │
+             高温度采样 1.2
+                      │
+          ┌───────────┴───────────┐
+          │                       │
+     不同的 Token 选择       不同的生成顺序
+          │                       │
+          └───────────┬───────────┘
+                      ▼
+              多样化的 Rollouts
+                      │
+                运行代码测试
+                      │
+              ┌───────┴───────┐
+              │               │
+           正确代码         错误代码
+           Positive         Negative
+              │               │
+              └───────┬───────┘
+                      ▼
+                GRPO Training
+                      │
+                      ▼
+              提升 Pass@1 能力
+```
+
+这就是作者设计 Coupled-GRPO 的直接动机。
+
+当然，Pass@10 达到 86% 并不意味着通过 RL 就一定能够将 Pass@1 提升到 86%，它只是说明当前采样策略能够探索到更多成功解法。
+
+---
+
+### 八、第四章总结 {#decoding-summary}
+
+我认为第四章最值得记住的是以下五件事。
+
+| 核心发现 | 实际含义 |
+|---|---|
+| **Local AR-ness** | 衡量是否连续预测下一个 Token |
+| **Global AR-ness** | 衡量是否优先填充最左边的空位 |
+| **Entropy Sink** | 靠近已有上下文的位置具有更高的置信度，可能导致 AR 偏好 |
+| **Temperature** | 不仅改变生成什么，还可以改变先生成哪里 |
+| **Generation Diversity** | 适当提高温度能够扩大探索空间，为 RL 提供更多成功样本 |
+
+把整章的研究逻辑串起来：
+
+```text:no-line-numbers
+Diffusion 理论上允许任意顺序生成
+                 ↓
+实际生成行为究竟有多像 AR？
+                 ↓
+设计 Local / Global AR-ness 指标
+                 ↓
+发现 dLLM 仍然存在明显的 AR Bias
+                 ↓
+通过 Entropy Sink 分析其形成原因
+                 ↓
+发现 Temperature 可以改变这种偏好
+                 ↓
+生成内容和生成顺序的多样性增加
+                 ↓
+Pass@10 明显提高
+                 ↓
+如何利用这些成功的 Rollout 提升 Pass@1？
+                 ↓
+第五章：Coupled-GRPO
+```
+
+**我个人认为，这一章最有价值的地方，是作者把扩散语言模型的探索空间拆成了两个维度：Token 内容的探索，以及 Token 生成顺序的探索。**
+
+而传统 AR 模型的标准解码过程，只有前一个维度。
