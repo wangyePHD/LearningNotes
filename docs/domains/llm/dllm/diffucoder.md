@@ -1981,3 +1981,1401 @@ Pass@10 明显提高
 **我个人认为，这一章最有价值的地方，是作者把扩散语言模型的探索空间拆成了两个维度：Token 内容的探索，以及 Token 生成顺序的探索。**
 
 而传统 AR 模型的标准解码过程，只有前一个维度。
+
+## 第五章：Coupled-GRPO {#coupled-grpo}
+
+这是 DiffuCoder 在算法层面最核心的创新，也是这篇论文真正提出的后训练方法。
+
+这一章的阅读重点不是 GRPO 本身，而是：
+
+**为什么传统 AR 模型上的 GRPO 不能直接照搬到扩散语言模型上？作者又是如何解决这个问题的？**
+
+我会结合论文正文、附录 Algorithm 1 和 Apple 官方开源代码进行讲解。
+
+---
+
+### 一、Research Motivation：为什么需要 Coupled-GRPO？ {#coupled-motivation}
+
+📄 [原论文 Section 5，第 8–9 页](https://arxiv.org/pdf/2506.20639#page=8)
+
+首先，回顾一下[第四章最后的实验结果](#pass-at-k)。
+
+| Temperature | HumanEval Pass@1 | HumanEval Pass@10 |
+|---|---:|---:|
+| 0.2 | 72.0 | — |
+| 1.0 | 50.4 | 82.9 |
+| 1.2 | 47.7 | **86.0** |
+
+作者发现：
+
+通过提高采样温度，模型能够探索到更加丰富的代码解决方案。
+
+那么自然就可以想到使用 RL，将这些探索过程中产生的正确答案强化下来。
+
+```text:no-line-numbers
+              DiffuCoder-Instruct
+                       ↓
+              Temperature = 1.2
+                       ↓
+                采样多个回答
+
+         ┌─────┬─────┬─────┬─────┐
+         o₁    o₂    o₃    o₄    o₅
+         ❌    ✅    ❌    ✅    ❌
+         └─────┴─────┴─────┴─────┘
+
+                       ↓
+                 计算 Reward
+                       ↓
+                计算 Advantage
+                       ↓
+                   GRPO
+                       ↓
+               提升 Pass@1
+```
+
+这个思路完全没有问题。
+
+但是，当作者真正准备实现 GRPO 的时候，遇到了一个非常关键的技术问题。
+
+**如何计算扩散语言模型生成的每一个 Token 的 Log Probability？**
+
+---
+
+### 二、传统 GRPO 为什么不能直接套用？⭐⭐⭐ {#token-log-prob}
+
+#### 2.1 AR 模型如何计算 Log Probability？
+
+我们假设给定一个 Prompt：
+
+```text:no-line-numbers
+Write a Python function to add two numbers.
+```
+
+AR 模型生成了一个回答：
+
+```python
+def add(a, b):
+    return a + b
+```
+
+为了方便理解，将回答简化成五个 Token：
+
+```text:no-line-numbers
+A B C D E
+```
+
+AR 的生成过程如下：
+
+```text:no-line-numbers
+Prompt             → A
+Prompt + A         → B
+Prompt + A B       → C
+Prompt + A B C     → D
+Prompt + A B C D   → E
+```
+
+每个 Token 的条件概率非常明确。
+
+| Token | 条件概率 | 假设概率 |
+|---|---|---:|
+| A | P(A \| Prompt) | 0.90 |
+| B | P(B \| Prompt, A) | 0.85 |
+| C | P(C \| Prompt, AB) | 0.70 |
+| D | P(D \| Prompt, ABC) | 0.95 |
+| E | P(E \| Prompt, ABCD) | 0.80 |
+
+由于 Causal Attention 的存在，我们可以直接把完整回答送进模型，通过一次 Forward 并行计算所有 Token 的 Log Probability。
+
+```python
+logits = model(input_ids).logits
+
+log_probs = F.log_softmax(logits, dim=-1)
+
+token_logps = log_probs[:, :-1].gather(
+    dim=-1,
+    index=input_ids[:, 1:].unsqueeze(-1)
+).squeeze(-1)
+```
+
+::: tip Log Prob 为什么这么算？
+`log_softmax` 得到词表中每个候选词的对数概率，`gather` 取出回答里实际生成的那个词。比如上表的 `C`，模型给它的概率是 0.70，取出来的 Log Prob 就是 $\log(0.70)\approx-0.357$。
+
+**Log Prob 是一个模型给某个 Token 的分数。Ratio 才是拿新旧两个策略的分数做比较。**
+:::
+
+然后 GRPO 需要计算新旧策略之间的重要性采样比率：
+
+$$
+\rho_k(\theta)=
+\frac{\pi_\theta(o_k\mid c,o_{<k})}
+{\pi_{\theta_{old}}(o_k\mid c,o_{<k})}
+$$
+
+对应代码：
+
+```python
+ratio = torch.exp(
+    new_token_logps - old_token_logps
+)
+```
+
+这里是**当前策略除以旧策略**。因为 $\exp(\log p_{new}-\log p_{old})=p_{new}/p_{old}$，所以代码里先相减再取指数。
+
+后面的 Advantage、Clip、KL Penalty 等操作你已经很熟悉了，这里不再展开。
+
+---
+
+#### 2.2 Diffusion 模型的问题在哪里？
+
+还是假设模型最终生成了：
+
+```text:no-line-numbers
+A B C D E
+```
+
+但是这次生成过程是：
+
+```text:no-line-numbers
+Step 0    M M M M M
+Step 1    A M M M M
+Step 2    A M M M E
+Step 3    A M C M E
+Step 4    A B C M E
+Step 5    A B C D E
+```
+
+那么 Token C 是在什么条件下生成的？
+
+```text:no-line-numbers
+A M M M E
+    ↑
+    C
+```
+
+它不仅参考了 A，还参考了 E。
+
+因此，省略固定的 Prompt，实际可以表示为：
+
+$$
+P(C\mid A,M,M,M,E)
+$$
+
+但同一个最终回答也可能通过另一条轨迹产生：
+
+```text:no-line-numbers
+Step 0    M M M M M
+Step 1    M M C M M
+Step 2    A M C M M
+Step 3    A M C M E
+Step 4    A B C M E
+Step 5    A B C D E
+```
+
+这时候 C 的预测条件又变成了：
+
+$$
+P(C\mid M,M,M,M,M)
+$$
+
+甚至还有：
+
+```text:no-line-numbers
+A B M D E
+    ↑
+    C
+```
+
+对应：
+
+$$
+P(C\mid A,B,M,D,E)
+$$
+
+发现问题了吗？
+
+**对于同一个最终回答，Diffusion 模型可以通过大量不同的去噪轨迹生成它，每个 Token 的生成条件并不唯一。**
+
+| | AR | Diffusion |
+|---|---|---|
+| 生成顺序 | 固定 | 可变 |
+| Token 的生成上下文 | 唯一前缀 | 多种带噪上下文 |
+| 生成轨迹 | 固定顺序 | 多种可能 |
+| 一次 Forward 获得标准序列 Log Probability | 可以 | 无法像 AR 一样直接获得 |
+
+当然，如果完整记录某次 Rollout 的去噪轨迹，可以研究该轨迹上的动作概率。
+
+但是 DiffuCoder 采用的是另外一条技术路线：**基于扩散训练目标，构造每个 Token 的 Log Probability 代理估计。**
+
+这就是第五章真正要解决的问题。
+
+---
+
+### 三、如何估计 Diffusion 模型的 Log Probability？ {#diffusion-log-prob}
+
+#### 3.1 方法一：Monte Carlo Sampling {#monte-carlo}
+
+::: tip Monte Carlo Sampling 到底是什么？
+就是**随机抽样，用样本平均值近似真实期望**。这里抽的是同一条回答的不同 Mask 方式，不是让模型重新生成很多条回答。
+:::
+
+还记得第二章学习的 Diffusion Loss 吗？
+
+$$
+\mathcal L_t=
+\frac{1}{t}
+\sum_{n\in\text{Masked Positions}}
+\mathrm{CE}(\hat{x}_n,x_n)
+$$
+
+扩散训练时，我们随机采样一个时间步 t，然后随机 Mask 一部分 Token，让模型恢复原始内容。
+
+作者可以利用类似的方式，估计每个 Token 在不同加噪条件下的预测能力。
+
+假设最终生成的回答是：
+
+```text:no-line-numbers
+A B C D E
+```
+
+我们对它进行多次随机加噪。
+
+```text:no-line-numbers
+原始回答    A B C D E
+
+Sample 1    M B C M E
+Sample 2    A M M D E
+Sample 3    M M C D M
+Sample 4    A B M M E
+Sample 5    A M C M M
+...
+```
+
+每一次 Forward 都只取被 Mask 位置的 Log Probability。
+
+| Sample | A | B | C | D | E |
+|---|---:|---:|---:|---:|---:|
+| 1 | ✓ | — | — | ✓ | — |
+| 2 | — | ✓ | ✓ | — | — |
+| 3 | ✓ | ✓ | — | — | ✓ |
+| 4 | — | — | ✓ | ✓ | — |
+| 5 | — | ✓ | — | ✓ | ✓ |
+
+然后对多个样本的加权结果进行平均。
+
+这样就能够让模型在多种不同的上下文下，对同一个 Token 进行评估。
+
+**Log Prob 本身就是 `log_softmax` 后取目标 Token 对应的值，复杂的是如何选择预测条件。**
+
+```python
+# 普通 Monte Carlo 估计示意，32 不是 DiffuCoder 的实际采样次数
+scores = []
+
+for i in range(32):
+    t = sample_timestep()
+    xt, mask = random_mask(x0, t)
+    logits = model(xt).logits
+    logps = get_log_probs(logits, x0)
+    scores.append(mask * logps / t)
+
+estimated_logps = torch.stack(scores).mean(dim=0)
+```
+
+为什么要除以 `t`？假设 Mask 概率为 0.2，采样 100 次，Token C 预计只有 20 次参与计算。假设每次被遮住时它的 Log Prob 都是 −0.5：
+
+```text:no-line-numbers
+不加权    20 × (−0.5)       / 100 = −0.1
+加权后    20 × (−0.5) / 0.2 / 100 = −0.5
+```
+
+这样就抵消了 Token 只有 20% 概率被选中所造成的影响。Monte Carlo 是求期望的方法，`mask * logps / t` 则由扩散训练目标决定。
+
+##### 这个方法有什么问题？
+
+**计算成本太高。**
+
+假设：
+
+- 每个 Prompt 采样 10 个回答。
+- 每个回答使用 32 个 Monte Carlo 样本估计 Log Probability。
+
+那么仅仅对这些回答进行一次策略评分，就需要处理：
+
+$$
+10\times32=320
+$$
+
+份带噪序列。
+
+而 GRPO 还可能涉及：
+
+- Current Policy
+- Old Policy
+- Reference Policy
+
+对于 7B 模型而言，这会带来非常大的训练开销。
+
+因此，我们希望尽可能降低采样次数。
+
+---
+
+#### 3.2 方法二：Full Mask Completion（d1 Baseline） {#full-mask}
+
+之前的工作 [d1](https://arxiv.org/abs/2504.12216) 提出了一种非常直接的解决方案。
+
+既然多次采样太贵，那就只采样一次。
+
+并且直接将 Completion 全部 Mask。
+
+```text:no-line-numbers
+Prompt       A B C D E
+                ↓
+Prompt       M M M M M
+                ↓
+          Transformer
+                ↓
+Prediction   A B C D E
+```
+
+对应的是：
+
+$$
+t=1
+$$
+
+这样一次 Forward 就可以得到所有回答 Token 的预测概率。
+
+简化代码：
+
+```python
+# 保留 Prompt（DiffuCoder 的 Full Mask 对照组）
+noisy_ids = input_ids.clone()
+
+# 将整个回答 Mask
+noisy_ids[completion_positions] = MASK_ID
+
+# 一次 Forward
+logits = model(noisy_ids).logits
+
+# 取原始回答的 Token Log Probability
+logps = get_token_logps(logits, input_ids)
+```
+
+这个方案的优点非常明显：
+
+- 只需要一份带噪输入。
+- 所有 Token 都参与计算。
+- 训练效率高。
+
+但缺点也非常明显。
+
+##### 问题一：完全丢失回答内部的上下文
+
+假设原始回答为：
+
+```python
+def add(a, b):
+    return a + b
+```
+
+我们想估计 `+` 这个 Token 的生成概率。
+
+Full Mask 方式：
+
+```text:no-line-numbers
+[M] [M] [M] [M] [M] [M] [M] [M] [M] ...
+```
+
+Partial Mask 方式：
+
+```python
+def add(a, b):
+    return a [MASK] b
+```
+
+显然，两种条件下模型预测 `+` 的难度完全不同。
+
+Full Mask 只能反映模型在完全没有回答上下文时的预测能力，无法代表整个去噪过程。
+
+##### 问题二：受到 Entropy Sink 的影响
+
+还记得[第四章](#entropy-sink)的这张图吗？
+
+![Figure 3(a)：回答全被 Mask 时，靠近 Prompt 的位置通常置信度更高](./assets/diffucoder-fig3-right.png)
+
+当整个回答全部被 Mask 时：
+
+- 最靠近 Prompt 的位置通常具有较高的 Confidence。
+- 靠后的 Token 通常具有更高的不确定性。
+
+因此，如果始终使用 Full Mask 估计概率，模型一直面对的都是这种具有明显位置偏差的上下文。
+
+作者认为这会导致 RL 更新不够均衡。
+
+##### 问题三：是否应该同时 Mask Prompt？
+
+d1 还会随机 Mask 15% 的 Prompt Token，以增加训练多样性。
+
+例如：
+
+```text:no-line-numbers
+原始 Prompt：
+
+Write a function to add two numbers.
+
+加噪 Prompt：
+
+Write a [MASK] to add two [MASK].
+```
+
+但是 DiffuCoder 作者发现，这种操作在代码生成任务上导致了不稳定的 Reward 表现。
+
+作者推测，代码生成对具体指令和 Token 精确性的要求较高，破坏 Prompt 可能会进一步降低概率估计的可靠性。
+
+因此，DiffuCoder 选择：
+
+**始终保留完整 Prompt，只对 Completion 进行 Mask。**
+
+---
+
+### 四、Coupled Sampling：核心创新 ⭐⭐⭐ {#coupled-sampling}
+
+终于来到这篇论文最核心的技术设计。
+
+我们重新看一下 Figure 2。
+
+![DiffuCoder Figure 2：Stage IV 的部分掩码、互补掩码和全掩码](./assets/diffucoder-fig2.png)
+
+这次重点看右半部分的 **Stage IV Coupled-GRPO**。
+
+作者的思路其实非常简单。
+
+既然：
+
+- Full Mask 可以覆盖所有 Token，但是缺少真实的部分可见上下文。
+- Random Partial Mask 可以提供更加丰富的上下文，但是有限采样下无法保证覆盖所有 Token。
+
+那么能不能同时获得两者的优势？
+
+答案就是：
+
+**使用互补的 Mask（Complementary Mask）。**
+
+---
+
+#### 4.1 普通随机 Mask 的问题
+
+假设原始回答为：
+
+```text:no-line-numbers
+A B C D E F G H
+```
+
+我们进行两次独立的随机 Mask。
+
+```text:no-line-numbers
+Original    A B C D E F G H
+
+Sample 1    M B M D M F G M
+Sample 2    M B C M M F G M
+```
+
+我们统计一下每个 Token 参与概率估计的次数：
+
+| Token | Sample 1 | Sample 2 | 计算次数 |
+|---|---|---|---:|
+| A | ✅ | ✅ | 2 |
+| B | ❌ | ❌ | 0 |
+| C | ✅ | ❌ | 1 |
+| D | ❌ | ✅ | 1 |
+| E | ✅ | ✅ | 2 |
+| F | ❌ | ❌ | 0 |
+| G | ❌ | ❌ | 0 |
+| H | ✅ | ✅ | 2 |
+
+发现两个问题：
+
+- A、E、H 被重复计算了。
+- B、F、G 完全没有参与计算。
+
+在有限采样预算下，Token 的覆盖非常不均匀。
+
+这就是普通 Monte Carlo Sampling 在这里面临的问题之一。
+
+---
+
+#### 4.2 Coupled Sampling 怎么做？
+
+作者只随机生成第一份 Mask。
+
+第二份 Mask 直接取第一份的反。
+
+```text:no-line-numbers
+Original    A B C D E F G H
+
+Mask 1      1 0 1 0 1 0 0 1
+
+Mask 2      0 1 0 1 0 1 1 0
+```
+
+于是得到：
+
+```text:no-line-numbers
+Original    A B C D E F G H
+
+Sample 1    M B M D M F G M
+Sample 2    A M C M E M M H
+```
+
+重新统计：
+
+| Token | Sample 1 | Sample 2 | 计算次数 |
+|---|---|---|---:|
+| A | ✅ | ❌ | 1 |
+| B | ❌ | ✅ | 1 |
+| C | ✅ | ❌ | 1 |
+| D | ❌ | ✅ | 1 |
+| E | ✅ | ❌ | 1 |
+| F | ❌ | ✅ | 1 |
+| G | ❌ | ✅ | 1 |
+| H | ✅ | ❌ | 1 |
+
+**在这对互补 Mask 中，所有 Token 都恰好参与一次概率估计。**
+
+没有遗漏，也没有重复。
+
+而且每次预测时，都能获得部分回答上下文。
+
+这就是 Coupled Sampling。
+
+用代码实现，最核心的部分只有几行：
+
+```python
+t = random.uniform(0.2, 0.8)
+
+noise = torch.rand(B, L)
+
+mask_1 = noise < t
+
+mask_2 = ~mask_1
+```
+
+就这么简单。
+
+---
+
+#### 4.3 为什么两个时间步也要互补？
+
+原论文中写道：
+
+$$
+t+\hat{t}=T
+$$
+
+如果采用归一化的连续时间表示，那么就是：
+
+$$
+\hat{t}=1-t
+$$
+
+假设：
+
+$$
+t=0.6
+$$
+
+那么：
+
+$$
+\hat{t}=0.4
+$$
+
+例如：
+
+```text:no-line-numbers
+Original    A B C D E F G H I J
+
+t = 0.6     M B M M E M G M I M
+
+t = 0.4     A M C D M F M H M J
+```
+
+两者的 Mask 恰好互补。
+
+这里必须注意：
+
+**并不是独立地生成一个 60% 的 Mask，再生成一个 40% 的 Mask。**
+
+而是：
+
+```python
+mask_1 = torch.rand(B, L) < 0.6
+
+mask_2 = ~mask_1
+```
+
+第二份 Mask 完全由第一份决定。
+
+这样才可以保证：
+
+$$
+M_t+M_{\hat t}=\mathbf{1}
+$$
+
+也就是每个位置恰好有一次被遮盖。
+
+另外，0.6 和 0.4 指的是每个位置被遮盖的概率，不要求一次随机采样恰好遮住 60% 和 40% 的 Token。
+
+---
+
+### 五、完整的 Coupled-GRPO 实际上用了三份输入 ⭐ {#coupled-inputs}
+
+这里有一个非常容易忽略的细节。
+
+很多人读到互补 Mask 就以为，作者只使用了两份 Partial Mask。
+
+**实际上，DiffuCoder 还保留了原始的 Full Mask。**
+
+再看 Figure 2：
+
+![Figure 2 右半部分：一份 Full Mask 加上一对互补的 Partial Mask，合并评分](./assets/diffucoder-fig2.png)
+
+在实际实验中，作者设置：
+
+$$
+\lambda=1
+$$
+
+即一对互补 Mask，加上一份 Full Mask。
+
+::: tip 那这篇论文到底随机采了几次？
+每次评分，每条回答只随机采 **1 份 Mask**，取反得到互补 Mask，再加上固定的 Full Mask，一共 **3 份输入**。每个 Token 在互补对中算一次，Full Mask 中再算一次。
+
+不要和 Rollout 混淆：每道题生成 **10 条不同回答**，这里是对**同一条已生成的回答**重新加噪评分。
+:::
+
+假设原始回答为：
+
+```text:no-line-numbers
+A B C D E
+```
+
+那么：
+
+```text:no-line-numbers
+                   Original
+                  A B C D E
+                      │
+        ┌─────────────┼─────────────┐
+        │             │             │
+        ▼             ▼             ▼
+
+    Full Mask    Partial Mask   Complement Mask
+
+      t=1.0         t=0.6          t=0.4
+
+    M M M M M     M M C D M      A B M M E
+
+        ↓             ↓             ↓
+
+    A B C D E     A B - - E      - - C D -
+
+        └─────────────┼─────────────┘
+                      ▼
+             合并 Token Log Prob
+```
+
+现在每个 Token 都能获得两种不同上下文下的评分。
+
+例如 Token C：
+
+```text:no-line-numbers
+Full Mask：
+
+M M M M M
+    ↑
+
+
+Complement Mask：
+
+A B M M E
+    ↑
+```
+
+例如 Token A：
+
+```text:no-line-numbers
+Full Mask：
+
+M M M M M
+↑
+
+
+Partial Mask：
+
+M M C D M
+↑
+```
+
+总结：
+
+| 输入 | 作用 |
+|---|---|
+| Full Mask | 评估仅根据 Prompt 预测回答的能力 |
+| Partial Mask | 评估部分回答上下文下的预测能力 |
+| Complement Mask | 覆盖另一部分没有被 Mask 的 Token |
+
+---
+
+#### 5.1 三份 Log Probability 如何合并？ {#coupled-score}
+
+原论文中，这部分对应[公式（4）](https://arxiv.org/pdf/2506.20639#page=9)和[附录公式（13）](https://arxiv.org/pdf/2506.20639#page=19)。
+
+我们不看复杂的完整表达式，直接看实际计算过程。
+
+假设：
+
+```text:no-line-numbers
+原始回答      A     B     C     D     E
+
+Full          M     M     M     M     M
+Partial       M     M     C     D     M
+Complement    A     B     M     M     E
+```
+
+经过模型 Forward 后，假设得到下面这些 Token Log Probability：
+
+| Token | Full | Partial | Complement |
+|---|---:|---:|---:|
+| A | −0.50 | −0.20 | — |
+| B | −0.80 | −0.30 | — |
+| C | −1.20 | — | −0.25 |
+| D | −1.50 | — | −0.40 |
+| E | −0.90 | −0.15 | — |
+
+还记得第二章 Diffusion Loss 中的 $1/t$ 权重吗？
+
+这里同样需要使用。
+
+对于 Token A：
+
+$$
+\hat{\ell}_A=
+\frac{1}{2}
+\left(
+-0.50+\frac{-0.20}{0.6}
+\right)
+$$
+
+对于 Token C：
+
+$$
+\hat{\ell}_C=
+\frac{1}{2}
+\left(
+-1.20+\frac{-0.25}{0.4}
+\right)
+$$
+
+统一表达为：
+
+$$
+\boxed{
+\hat{\ell}_k=
+\frac{1}{2}
+\left[
+\ell_k^{full}
++
+\frac{M_k}{t}\ell_k^{partial}
++
+\frac{1-M_k}{1-t}\ell_k^{comp}
+\right]
+}
+$$
+
+其中：
+
+- $M_k=1$：使用第一份部分掩码的预测。
+- $M_k=0$：使用第二份互补掩码的预测。
+- Full Mask 始终参与计算。
+
+这里按照 [Apple 官方代码](https://github.com/apple/ml-diffucoder/blob/main/src/open_r1/coupled_grpo.py#L103-L122)的 Log Probability 符号进行表达。
+
+为什么除以 2 而不是 3？对每个 Token 来说，互补的两份里只取被遮住的那一份，按对应的 Mask 概率加权，再与 Full Mask 的评分相加除以 2。它不是对三次独立采样求平均。
+
+**注意，这个结果是用于 GRPO 更新的 Token Log Probability 代理分数，而不是精确计算出的完整扩散生成轨迹概率。**
+
+这个区别非常重要。
+
+---
+
+#### 5.2 官方代码是怎么实现的？ {#coupled-code}
+
+📄 [Apple 官方代码：coupled_grpo.py](https://github.com/apple/ml-diffucoder/blob/main/src/open_r1/coupled_grpo.py#L253-L362)
+
+我核对了实际训练代码，将其简化如下。
+
+##### 第一步：构造三份带噪输入
+
+```python
+def forward_process(input_ids, prompt_mask):
+
+    # 随机采样时间步
+    t = random.uniform(0.2, 0.8)
+
+    noise = torch.rand_like(
+        input_ids,
+        dtype=torch.float
+    )
+
+    # 只允许对回答加噪
+    completion = ~prompt_mask
+
+    # 1. Full Mask
+    mask_full = completion
+
+    # 2. Partial Mask
+    mask_1 = completion & (noise < t)
+
+    # 3. Complement Mask
+    mask_2 = completion & (noise >= t)
+
+    x_full = input_ids.masked_fill(mask_full, MASK_ID)
+    x_1 = input_ids.masked_fill(mask_1, MASK_ID)
+    x_2 = input_ids.masked_fill(mask_2, MASK_ID)
+
+    return x_full, x_1, x_2, mask_1, t
+```
+
+##### 第二步：合并成一个 Batch 进行 Forward
+
+```python
+inputs = torch.cat([
+    x_full,
+    x_1,
+    x_2
+], dim=0)
+
+logits = model(inputs).logits
+```
+
+原始输入的 Shape 为：
+
+```text:no-line-numbers
+[B, L]
+```
+
+现在变成：
+
+```text:no-line-numbers
+[3B, L]
+```
+
+因此，虽然逻辑上需要计算三份输入，但工程实现中可以合并为一次 Batched Forward。
+
+当然，实际处理的 Token 数量仍然是原来的三倍，并不意味着没有额外计算成本。
+
+##### 第三步：合并每个 Token 的 Log Probability
+
+```python
+logp_full, logp_1, logp_2 = get_token_logps(
+    logits, original_ids
+)
+
+partial_logps = torch.where(
+    mask_1,
+    logp_1 / t,
+    logp_2 / (1 - t)
+)
+
+final_logps = (
+    logp_full + partial_logps
+) / 2
+```
+
+这里省略了 Shift、Prompt 截取、Padding 以及具体的 Batch 维度处理。
+
+##### 第四步：代入标准 GRPO
+
+```python
+ratio = torch.exp(
+    new_logps - old_logps
+)
+
+loss_1 = ratio * advantages
+
+loss_2 = torch.clamp(
+    ratio,
+    1 - epsilon,
+    1 + epsilon
+) * advantages
+
+loss = -torch.minimum(loss_1, loss_2)
+
+loss = loss + beta * kl
+```
+
+后面的过程和正常的 GRPO 基本一致。
+
+另外，官方代码会保存 Mask 随机种子，使新旧策略使用对应的同一组 Mask 进行评分，减少因加噪条件不同引入的额外干扰。
+
+#### 第一次更新时，Old Policy 和 Current Policy 不是同一个模型吗？ {#first-grpo-update}
+
+**对。** 第一次更新前模型参数相同，输入和 Mask 也相同时，Ratio 就是 1。把这一步简化成一行代码：
+
+```python
+ratio = torch.exp(logp - logp.detach())
+```
+
+- `logp`：当前策略的评分，参与梯度计算。
+- `logp.detach()`：数值相同，但作为旧策略的固定评分，不参与梯度计算。
+
+因此，虽然 Ratio 的数值为 1，但它对 `logp` 的梯度也是 1，而不是 0。暂时忽略 KL，此时 `loss = -ratio * advantage` 对 `logp` 的梯度就是 `-advantage`。只要 Advantage 不为零，这一项就能提供更新信号。
+
+DiffuCoder 每批 Rollout 优化两轮。第二轮仍然用采样时保存的旧评分作分母，不是再对更新后的 `logp` 做一次 `detach()`。
+
+| | Old | Current | Ratio |
+|---|---|---|---|
+| 第一次更新前 | θ₀ | θ₀ | 1 |
+| 第二次更新前 | θ₀ | θ₁ | 可能不等于 1 |
+
+**数值相同，不代表梯度为零。**
+
+---
+
+### 六、为什么 Coupled Sampling 能降低方差？ {#antithetic-variates}
+
+这部分作者在附录 A.4 中进行了理论证明。
+
+采用的技术叫做：
+
+**Antithetic Variates（对偶变量法）**
+
+📄 [Appendix A.4，第 19–21 页](https://arxiv.org/pdf/2506.20639#page=19)
+
+我们不展开数学证明，直接直观理解。
+
+假设我们希望估计 Token A 的预测能力，并且 Mask 概率为 0.5。
+
+#### 6.1 两次独立随机采样
+
+有以下四种可能：
+
+| Sample 1 | Sample 2 | A 被计算次数 | 概率 |
+|---|---|---:|---:|
+| 未 Mask | 未 Mask | 0 | 25% |
+| Mask | 未 Mask | 1 | 25% |
+| 未 Mask | Mask | 1 | 25% |
+| Mask | Mask | 2 | 25% |
+
+因此：
+
+- 有时完全没有监督。
+- 有时监督一次。
+- 有时监督两次。
+
+虽然期望计算次数为 1，但是实际计算次数存在波动。
+
+#### 6.2 两次互补采样
+
+| Sample 1 | Sample 2 | A 被计算次数 | 概率 |
+|---|---|---:|---:|
+| Mask | 未 Mask | 1 | 50% |
+| 未 Mask | Mask | 1 | 50% |
+
+现在：
+
+- 期望计算次数依然是 1。
+- 实际计算次数永远是 1。
+- 覆盖次数的方差为 0。
+
+```text:no-line-numbers
+独立随机采样：
+
+0次    ██████████          25%
+1次    ████████████████████ 50%
+2次    ██████████          25%
+
+
+互补采样：
+
+0次                        0%
+1次    ████████████████████████████████████████ 100%
+2次                        0%
+```
+
+这就是 Coupled Sampling 降低方差的直观原因。
+
+它通过人为构造两个负相关的采样结果，减少重复和遗漏。
+
+但注意：
+
+**Token 覆盖次数的方差为零，不代表整个 Log Probability 估计的方差也为零。**
+
+因为不同上下文本身仍然会导致模型预测概率发生变化。
+
+论文的理论分析针对的是特定假设下的 Token 代理分数估计，并不等价于证明整个 GRPO 策略梯度都是无偏的。
+
+---
+
+### 七、完整的 Coupled-GRPO 训练流程 {#coupled-training}
+
+📄 [Appendix Algorithm 1，第 20 页](https://arxiv.org/pdf/2506.20639#page=20)
+
+现在我们把前面的内容全部串联起来。
+
+#### 7.1 Step 1：Rollout
+
+从 AceCoder 数据集中采样一道编程题。
+
+```text:no-line-numbers
+Prompt:
+
+Write a function that returns
+the maximum element of a list.
+```
+
+使用：
+
+```text:no-line-numbers
+Temperature = 1.2
+Group Size = 10
+```
+
+生成 10 个回答。
+
+```text:no-line-numbers
+Prompt
+   │
+   ├── Completion 1
+   ├── Completion 2
+   ├── Completion 3
+   ├── ...
+   └── Completion 10
+```
+
+高温度的原因就是第四章发现的：
+
+同时增加 Token 选择和生成顺序的多样性。
+
+#### 7.2 Step 2：Reward
+
+作者使用可验证的代码测试用例。
+
+主要包括：
+
+- **Format Reward**：代码输出格式是否符合要求。
+- **Correctness Reward**：代码执行后的测试用例通过率。
+
+例如，先用两项直接相加的方式示意：
+
+| Completion | Format Reward | Test Pass Rate | Total Reward（示意） |
+|---|---:|---:|---:|
+| 1 | 1 | 100% | 2.0 |
+| 2 | 1 | 50% | 1.5 |
+| 3 | 1 | 0% | 1.0 |
+| 4 | 0 | 0% | 0.0 |
+
+代码在 E2B 沙箱中执行。
+
+*上表只演示如何合并两项奖励。论文实际采用加权求和：[附录 B.1，第 24 页](https://arxiv.org/pdf/2506.20639#page=24) 给出 $r=2.0\,r_{code}+0.5\,r_{format}$。*
+
+#### 7.3 Step 3：Advantage
+
+论文使用组内平均奖励作为 Baseline：
+
+$$
+A_i=r_i-\frac{1}{G}\sum_{j=1}^{G}r_j
+$$
+
+还额外尝试了 Leave-One-Out（LOO）策略，即计算 Baseline 时排除当前样本自身：
+
+$$
+A_i=r_i-\frac{1}{G-1}\sum_{j\ne i}r_j
+$$
+
+这个部分并不是论文的核心创新。
+
+#### 7.4 Step 4：Coupled Sampling
+
+对每一个已经生成完成的回答，重新构造三份带噪输入：
+
+```text:no-line-numbers
+Completion 1
+      │
+      ├── Full Mask
+      ├── Partial Mask
+      └── Complement Mask
+```
+
+注意：
+
+**Coupled Sampling 发生在 Rollout 完成之后，用于策略评分和训练更新，并不是用于生成回答的采样策略。**
+
+这是一个非常容易混淆的地方。
+
+#### 7.5 Step 5：计算 GRPO Loss 并更新模型
+
+利用三份掩码估计：
+
+```text:no-line-numbers
+Current Policy Log Probability
+Old Policy Log Probability
+Reference Policy Log Probability
+```
+
+然后计算 Ratio、Clip、KL Penalty，更新模型参数。
+
+---
+
+#### 7.6 整体训练流程图
+
+```text:no-line-numbers
+                  DiffuCoder-Instruct
+                           │
+                           ▼
+                   Sample Prompts
+                           │
+                           ▼
+              Rollout：Temperature 1.2
+                           │
+                 每个问题生成10个回答
+                           │
+                           ▼
+                   Code Execution
+                           │
+                           ▼
+                    Compute Reward
+                           │
+                           ▼
+                   Compute Advantage
+                           │
+                           ▼
+                  Coupled Sampling
+                           │
+             ┌─────────────┼─────────────┐
+             │             │             │
+             ▼             ▼             ▼
+         Full Mask    Partial Mask   Complement
+           t=1            t             1-t
+             │             │             │
+             └─────────────┼─────────────┘
+                           ▼
+                Estimate Token Log Prob
+                           │
+                           ▼
+                  Compute GRPO Loss
+                           │
+                           ▼
+                  Update Model Weights
+```
+
+---
+
+### 八、实际训练配置 {#coupled-config}
+
+根据 [Appendix B.1，第 23–24 页](https://arxiv.org/pdf/2506.20639#page=23)，训练配置如下。
+
+| 参数 | 配置 |
+|---|---|
+| Base Model | DiffuCoder-Instruct 7B |
+| Dataset | AceCoder-87K |
+| 实际训练数据 | 21K Hard Samples |
+| Training Epoch | 1 |
+| GPU | 8 × H100 |
+| Training Time | 40 Hours |
+| Learning Rate | 1e-6 |
+| Rollout Temperature | 1.2 |
+| Group Size | 10 |
+| Max Completion Length | 256 |
+| Diffusion Steps | 256 |
+| GRPO Iterations μ | 2 |
+| KL Coefficient β | 0.01 |
+| Clip ε | 0.5 |
+| Reference Model Sync | 64 Steps |
+| Coupled Pairs λ | 1 |
+| Mask Ratio t | [0.2, 0.8] |
+| Training Framework | Open-R1 |
+| Code Execution | E2B |
+
+这里有两个值得注意的细节。
+
+##### ① 为什么 Mask Ratio 只在 [0.2, 0.8] 中采样？
+
+因为概率估计中存在：
+
+$$
+\frac{1}{t},\qquad\frac{1}{1-t}
+$$
+
+如果：
+
+```text:no-line-numbers
+t = 0.01
+
+1/t = 100
+```
+
+如果：
+
+```text:no-line-numbers
+t = 0.99
+
+1/(1-t) = 100
+```
+
+极端时间步可能导致非常大的加权 Loss。
+
+因此，作者实际训练时选择限制采样范围：
+
+```python
+t = random.uniform(0.2, 0.8)
+```
+
+这样两个权重都不会超过 5。
+
+这也是附录 Figure 8 讨论的训练稳定性问题。
+
+![Figure 8：不同时间步下的未加权损失和加权损失，图中标出了 0.2 至 0.8 的范围](./assets/diffucoder-fig8.png)
+
+*原图：[Figure 8，第 24 页](https://arxiv.org/pdf/2506.20639#page=24)。图中绘制的是 DiffuLLaMA 的验证损失，作者报告 DiffuCoder 上也观察到一致的适用区间。*
+
+##### ② RL 的计算资源并没有预训练那么夸张
+
+| 阶段 | GPU | 时间 |
+|---|---|---:|
+| Stage 1：CPT | 80 × H100 | 40h |
+| Stage 2：Mid-training | 64 × A100 | 90h |
+| Stage 3：SFT | 64 × H100 | 24h |
+| **Stage 4：RL** | **8 × H100** | **40h** |
+
+RL 训练这一阶段共消耗约 **320 H100 GPU Hours**。
+
+---
+
+### 九、实验结果：Coupled-GRPO 到底有没有用？⭐⭐⭐ {#coupled-results}
+
+📄 [原论文 Figure 7、Table 2，第 9 页](https://arxiv.org/pdf/2506.20639#page=9)
+
+#### 9.1 消融实验一：不同概率估计方式
+
+作者比较了以下方法：
+
+| 方法 | Full Mask | Partial Mask | 是否互补 |
+|---|---|---|---|
+| d1 | ✅ | — | — |
+| Full Mask Completion | ✅ | — | — |
+| Decoupled Sampling | ✅ | 2 份 | ❌ |
+| Coupled Sampling | ✅ | 2 份 | ✅ |
+
+其中 d1 与 Full Mask Completion 的主要区别在于是否对 Prompt 额外加噪。
+
+实验结果如下。Table 2 报告评测温度 0.2、0.3、0.4 中的最佳结果，和训练时 Rollout 的温度 1.2 不同。
+
+| 方法 | HumanEval | HumanEval+ | MBPP | MBPP+ |
+|---|---:|---:|---:|---:|
+| DiffuCoder-Instruct | 72.0 | 65.2 | 75.1 | 61.9 |
+| Full Mask | 66.5 | 59.1 | 77.0 | 65.1 |
+| Decoupled Sampling | 68.9 | 62.8 | 78.3 | 66.4 |
+| **Coupled-GRPO** | **73.2** | **68.3** | **78.6** | **67.5** |
+
+最值得关注的是 Decoupled 与 Coupled 的对比。
+
+因为两者使用相同数量的带噪样本。
+
+| Benchmark | Decoupled | Coupled | 提升 |
+|---|---:|---:|---:|
+| HumanEval | 68.9 | 73.2 | +4.3 |
+| HumanEval+ | 62.8 | 68.3 | +5.5 |
+| MBPP | 78.3 | 78.6 | +0.3 |
+| MBPP+ | 66.4 | 67.5 | +1.1 |
+
+这说明在该实验中，性能提升不仅仅来自使用了更多 Forward，也来自互补采样本身的设计。
+
+---
+
+#### 9.2 消融实验二：Reward 曲线
+
+[Figure 7 原图，第 9 页](https://arxiv.org/pdf/2506.20639#page=9) 包含三组对照实验。
+
+![Figure 7：左图比较 d1、Full Mask 和 Coupled-GRPO，中图对比互补和独立掩码，右图对比不同 Rollout 温度](./assets/diffucoder-fig7.png)
+
+##### 左图：d1 vs Full Mask vs Coupled-GRPO
+
+- d1：训练过程中出现明显的 Reward 崩溃。
+- Full Mask：初期提升，后期出现退化。
+- Coupled-GRPO：整体表现更稳定，Reward 持续处于较高水平。
+
+##### 中图：Coupled vs Decoupled
+
+- Decoupled：训练中后期出现明显下降。
+- Coupled：整体保持更稳定的提升。
+
+说明在相同掩码采样数量下，引入互补约束有助于改善训练稳定性。
+
+##### 右图：Temperature 1.0 vs 1.2
+
+- Temperature 1.0：Reward 提升有限。
+- Temperature 1.2：获得更高的 Reward。
+
+这也和第四章的结论相呼应：
+
+**更丰富的 Rollout 多样性，有助于 RL 发现并强化正确的解决方案。**
+
+---
+
+#### 9.3 最终模型性能
+
+| Benchmark | Instruct | + Coupled-GRPO | 提升 |
+|---|---:|---:|---:|
+| HumanEval | 72.0 | **73.2** | +1.2 |
+| HumanEval+ | 65.2 | **68.3** | +3.1 |
+| MBPP | 75.1 | **78.6** | +3.5 |
+| MBPP+ | 61.9 | **67.5** | +5.6 |
+| BigCodeBench-C Full | 35.7 | **40.4** | +4.7 |
+| BigCodeBench-C Hard | **12.2** | 10.8 | −1.4 |
+| BigCodeBench-I Full | 34.0 | **37.5** | +3.5 |
+| BigCodeBench-I Hard | 8.8 | **10.8** | +2.0 |
+
+八项指标中，七项取得提升。
+
+论文摘要中报告的 EvalPlus 提升 4.4 个百分点，就是 HumanEval+ 和 MBPP+ 两项增益的平均值四舍五入到小数点后一位。
+
+---
+
+### 十、第五章最值得记住的核心思想 {#coupled-summary}
+
+我觉得整篇 Coupled-GRPO 可以浓缩成下面三个问题。
+
+| 问题 | 解决方案 |
+|---|---|
+| Diffusion 无法像 AR 一样直接计算每个 Token 的标准条件概率 | 使用扩散去噪目标构造代理 Log Probability |
+| Monte Carlo Sampling 需要大量 Forward | 使用 Full Mask 加一对互补 Partial Mask |
+| 独立随机 Mask 存在 Token 遗漏、重复以及估计方差 | 使用 Complementary Mask 保证完整覆盖 |
+
+如果仅从算法创新的角度看，Coupled-GRPO 并没有重新发明 GRPO。
+
+它主要改变的是：
+
+```text:no-line-numbers
+传统 AR-GRPO：
+
+AR Forward
+     ↓
+Token Log Probability
+     ↓
+GRPO Loss
+
+
+Coupled-GRPO：
+
+Full Mask + Partial Mask + Complement Mask
+                    ↓
+       Estimated Token Log Probability
+                    ↓
+               GRPO Loss
+```
+
+**它真正创新的地方，是为 Masked Diffusion Language Model 设计了一种低采样成本、完整 Token 覆盖、较低方差的策略概率估计方法。**
+
+而这个概率估计问题，实际上也是整个 dLLM 强化学习领域非常基础、非常重要的一个技术问题。
