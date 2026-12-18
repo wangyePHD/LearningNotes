@@ -1,6 +1,6 @@
 # OPSD 子专题：On-Policy 自蒸馏
 
-> **状态**：📋 目录已建，待补充篇目。
+> **重点工作**：[CodecOPSD：完整条件 → 稀疏条件](./codecopsd)。
 >
 > **关注问题**：在没有“更强 teacher”可用时，能否让**同一个模型**在另一种上下文 / 另一种视角下当 teacher，仍然保住 on-policy 蒸馏的收益？此时监督信号来自自身，如何避免自我强化偏差（stop-grad、温度、只监督 masked 位置、上下文差异的设计）。
 
@@ -19,6 +19,7 @@
 
 | 篇目 | 自蒸馏形态 | 归属 |
 | :--- | :--- | :--- |
+| [CodecOPSD](./codecopsd) | 同一 DiT 的完整条件视角 → Codec 剪枝后的稀疏条件视角 | OPSD；关联[流式视频理解 × RL 后训练](/domains/multimodal/streaming-video/rl-post-training#codec-opsd) |
 | [NLD-Uni](/domains/rl-aigc/opd/nld-uni.md) | **AR view（stop-grad）→ Diffusion view** 的 consistency loss，作为 AR teacher → student 的中转桥 | 主体归 OPD 子专题，其 §4.2.2 是本子专题的第一个实例 |
 
 ---
