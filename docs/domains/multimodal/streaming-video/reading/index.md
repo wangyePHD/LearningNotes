@@ -83,6 +83,27 @@ outline: false
     </section>
   </div>
   <div class="bridge"><strong>事件重要性不等于用户关心的重要性。</strong>Mage-VL 支持用户随时提问，但「自动解说进球」不等于「只在梅西进球时提醒我」。Gate 的训练公式没有显式引入用户指令。</div>
+  <section class="branch delta">
+    <a class="paper" href="../../lmms-lab/tilestream.html"><b>TileStream <small>2026.12 ↗</small></b><span>从「看哪里」到「看多仔细」，从「说不说」到「说多少」。</span></a>
+    <div class="fork">
+      <div class="branch">
+        <strong>输入端 · Tile Merging</strong>
+        <div class="twigs">
+          <div><b>固定规则</b>按 Bit-cost 合并低开销的相邻区域，再 Resize 到 32×32。保留完整视野，但会损失局部细节。</div>
+          <div><b>篮球例子</b>背景 4 块合成 1 块，篮球保留 4 块。8 → 5 个视觉 Token。</div>
+          <div><b>证据</b><a href="https://arxiv.org/pdf/2612.24502#page=7">表 3</a> 同为 256 帧，合并替代选块，StreamingBench 提升 5.12 个点。</div>
+        </div>
+      </div>
+      <div class="branch">
+        <strong>输出端 · Decision Token</strong>
+        <div class="twigs">
+          <div><b>模型学习</b>不像 Mage-VL 单设 Gate，LLM 每秒先预测沉默或速率档位，控制当前窗口的文本预算。</div>
+          <div><b>时间线</b>第 k 秒收集画面、音频和提问；第 k+1 秒一边接收新输入，一边回答上一秒。</div>
+          <div><b>局限</b>能控制输出量，不代表时机更准。OVO-Bench 主动响应比基座低 9.82 个点。</div>
+        </div>
+      </div>
+    </div>
+  </section>
   <div class="fork questions">
     <section class="branch">
       <a class="paper" href="../rl-post-training.html#codec-opsd"><b>变化大就值得看吗？ ↗</b><span>树叶晃动可能比交通灯变色更显眼，但对任务未必更重要。</span></a>

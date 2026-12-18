@@ -37,7 +37,7 @@
 1. **[OneVision-Encoder](https://arxiv.org/abs/2602.08683)** — Codec 引导的视觉编码器预训练。 [已读 · 精读笔记](./onevision-encoder) ｜ [已有笔记](../streaming-video/#onevision-encoder)
 2. **[LLaVA-OneVision-2](https://arxiv.org/abs/2605.25979)** — 将 Codec 范式应用到多模态大模型。 [已读 · 核心笔记](./llava-onevision-2)
 3. **[LLaVA-OneVision-2.5](https://huggingface.co/lmms-lab-encoder/LLaVA-OneVision-2.5-4B-Instruct)** — 同一个模型支持离线问答与流式交互（官方模型卡）。 [已读 · 核心笔记](./llava-onevision-2-5)
-4. **[TileStream](https://arxiv.org/abs/2612.24502)** — 扩展到流式视频理解和全模态交互。 [在读 · 核心笔记](./tilestream)
+4. **[TileStream](https://arxiv.org/abs/2612.24502)** — 扩展到流式视频理解和全模态交互。 [已读 · 精读笔记](./tilestream)
 
 <NoteList folder="domains/multimodal/lmms-lab" />
 
