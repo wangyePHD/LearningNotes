@@ -10,7 +10,7 @@
 
 绿色标出直接利用视频码流的工作 · 2026.12
 
-<div class="stream-map" role="group" aria-label="流式视频理解的五个研究问题">
+<div class="stream-map" role="group" aria-label="流式视频理解的五个研究问题与 RL 后训练">
   <strong>流式视频理解</strong>
   <dl>
     <div>
@@ -32,6 +32,10 @@
     <div>
       <dt>跟得上吗？</dt>
       <dd>复用重叠计算，实测延迟和积压<br><a class="codec" href="https://arxiv.org/abs/2604.06036">CodecSight</a> · <a href="https://arxiv.org/abs/2603.21493">StreamingEval</a> · <a href="https://arxiv.org/abs/2608.05703">StreamArena</a></dd>
+    </div>
+    <div class="stream-rl">
+      <dt><a href="./rl-post-training.html">RL 后训练 →</a></dt>
+      <dd>如何让模型学会看什么、记什么、何时说？<br>Streaming Video Understanding × RL Post-training</dd>
     </div>
   </dl>
 </div>
@@ -194,6 +198,9 @@ Wenhao Chai 在 [X 帖子](https://x.com/wenhaocha1/status/2133638322123944185)�
 .stream-map dt { display: flex; align-items: center; flex: 0 0 112px; gap: 8px; font-weight: 600; }
 .stream-map dd { margin: 0; }
 .stream-map a { font-size: 13px; }
+.stream-map .stream-rl a { font-size: 14px; }
+.stream-map .stream-rl a::after { content: ''; position: absolute; inset: 0; }
+.stream-map .stream-rl:hover dd { color: var(--vp-c-brand-1); }
 .stream-map a.codec { color: var(--vp-c-green-1); font-weight: 600; }
 @media (max-width: 680px) {
   .stream-map, .stream-map dl > div { display: block; }
