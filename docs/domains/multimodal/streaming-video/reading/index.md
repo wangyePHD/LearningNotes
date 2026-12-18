@@ -36,14 +36,6 @@ outline: false
             <div><b>个人判断</b>贡献偏工程整合，复杂度主要在视觉前端。仍依赖全视频统计，不能直接在线分配预算。</div>
           </div>
         </div>
-        <div>
-          <a class="paper" href="../../lmms-lab/llava-onevision-2-5.html"><strong>LLaVA-OneVision-2.5 ↗</strong><span>从「如何看」到「何时说」</span></a>
-          <div class="twigs">
-            <div><b>在线感知</b>不等整段视频，每秒用一张 I 画布保留全景，一张 P 画布汇集变化。</div>
-            <div><b>响应决策</b>预测下一个控制 Token：沉默、回答或解说。</div>
-            <div><b>并行交互</b>回答时继续观察，回答完成后写回记忆。</div>
-          </div>
-        </div>
       </div>
     </section>
   </div>
@@ -71,6 +63,26 @@ outline: false
       <div><b>局限</b>融合窗口和每组 8 个 Token 都固定。短促动作会不会被融合掉？</div>
     </div>
   </section>
+  <div class="bridge"><strong>从「如何看」到「何时说」</strong>2.0 依赖全视频统计。改成持续观察后，每次判断是否开口，都需要调用完整的 LLM 吗？</div>
+  <div class="fork">
+    <section class="branch">
+      <a class="paper" href="../../lmms-lab/llava-onevision-2-5.html"><b>LLaVA-OneVision-2.5 ↗</b><span>LLM 自己决定何时说、说什么</span></a>
+      <div class="twigs">
+        <div><b>在线感知</b>不等整段视频，每秒用一张 I 画布保留全景，一张 P 画布汇集变化。</div>
+        <div><b>响应决策</b>预测下一个控制 Token：沉默、回答或解说。</div>
+        <div><b>并行交互</b>回答时继续观察，回答完成后写回记忆。</div>
+      </div>
+    </section>
+    <section class="branch">
+      <a class="paper" href="./mage-vl.html"><b>Mage-VL ↗</b><span>Gate 决定何时说，LLM 决定说什么</span></a>
+      <div class="twigs">
+        <div><b>感知与回答</b>Gate 读累积感知记忆和历史决策；触发后，LLM 看最近 N 段画面和提示词。</div>
+        <div><b>训练</b>Stage 5 仅训练 Gate。Caption 起点标 Speak，其余候选时刻标 Silent，用加权交叉熵。</div>
+        <div><b>证据</b><a href="https://arxiv.org/pdf/2607.24904#page=21">表 6 · 足球解说</a><br>TriggerAcc 79.21%，F1 16.35%。沉默占多数，不能只看准确率。</div>
+      </div>
+    </section>
+  </div>
+  <div class="bridge"><strong>事件重要性不等于用户关心的重要性。</strong>Mage-VL 支持用户随时提问，但「自动解说进球」不等于「只在梅西进球时提醒我」。Gate 的训练公式没有显式引入用户指令。</div>
   <div class="fork questions">
     <section class="branch">
       <a class="paper" href="../rl-post-training.html#codec-opsd"><b>变化大就值得看吗？ ↗</b><span>树叶晃动可能比交通灯变色更显眼，但对任务未必更重要。</span></a>
