@@ -121,7 +121,7 @@ class Transformer:
 1. **[自适应噪声调度（Pre-training）](#cart)**：如何根据上下文调整不同 Token 的训练权重？
 2. **[Random Truncation & Padding Penalty（SFT & Inference）](#padding)**：如何减少 Padding 浪费，避免模型过早结束生成？
 3. **RL Data Curation（数据筛选）**：如何筛选高质量、难度合适的强化学习数据？
-4. **Improved GRPO（强化学习）**：如何通过 Clip-Higher、互补采样、无效样本替换等策略提升 RL 效果？
+4. **[Improved GRPO（强化学习）](#improved-grpo)**：如何通过 Clip-Higher、互补采样、无效样本替换等策略提升 RL 效果？
 
 ### ① Context-Adaptive Token-Level Noise Rescheduling {#cart}
 
@@ -771,7 +771,7 @@ similarity = cosine_similarity(embeddings)
 
 ---
 
-#### 四、Difficulty Calibration：难度校准 ⭐
+#### 四、Difficulty Calibration：难度校准 ⭐ {#difficulty-calibration}
 
 这是三个步骤里面最值得关注的。
 
@@ -880,3 +880,333 @@ Advantage    [+1,+1,+1,+1,-1,-1,-1,-1]
 
 - **Difficulty Calibration**：训练之前，离线筛选数据。
 - **Informative Substitution**：训练过程中，根据当前模型的实际 Rollout 结果调整训练样本。
+
+### ④ Improved GRPO Training Recipe {#improved-grpo}
+
+📄 [Dream-Coder §4.2，第 4–5 页](https://arxiv.org/pdf/2509.01142#page=5)
+
+Dream-Coder 并没有重新设计一个 RL 算法，而是在已有 GRPO 的基础上，结合 DAPO、DiffuCoder 等工作，引入了几项训练策略。
+
+| 技术 | 核心目的 |
+|---|---|
+| No Entropy/KL Loss | 减少额外约束，鼓励探索 |
+| Clip-Higher | 允许更积极地强化高奖励行为 |
+| Coupled Sampling | 改善 Token Log Prob 估计 |
+| Informative Substitution | 提高有效训练样本占比 |
+| Fast-dLLM | 加速 Rollout |
+
+我们逐个来看。
+
+---
+
+#### 一、No Entropy/KL Loss
+
+传统 GRPO 的训练目标通常可以写成：
+
+```python
+loss = policy_loss + beta * kl_loss
+```
+
+有些实现还会增加 Entropy Bonus。
+
+而 Dream-Coder 直接去掉了 Entropy 和 KL 正则项。
+
+```python
+loss = policy_loss
+```
+
+##### 为什么？
+
+KL Loss 的作用是限制当前模型不要偏离 Reference Policy 太远。
+
+但是这种限制也可能阻碍模型探索新的解决方案。
+
+```text:no-line-numbers
+传统 GRPO：
+
+Old Policy  ──────→ Ratio / Clip
+Current Policy ───→ Policy Loss
+Reference Policy ─→ KL Loss
+
+
+Dream-Coder：
+
+Old Policy  ──────→ Ratio / Clip
+Current Policy ───→ Policy Loss
+```
+
+去掉 KL 后，还可以省去专门用于计算该项的 Reference Model Forward。
+
+**注意：去掉 Reference Policy，不代表去掉 Old Policy。** Old Policy 仍然用于计算 Ratio。
+
+---
+
+#### 二、Clip-Higher ⭐ {#clip-higher}
+
+这个技术来自 [DAPO](https://arxiv.org/abs/2503.14476)。
+
+##### 2.1 原始 GRPO
+
+假设原来的 Clip 参数为：
+
+$$
+\epsilon=0.2
+$$
+
+那么 Ratio 的裁剪区间为：
+
+$$
+[0.8,\ 1.2]
+$$
+
+```python
+clipped_ratio = torch.clamp(
+    ratio,
+    0.8,
+    1.2
+)
+```
+
+##### 2.2 Dream-Coder 的修改
+
+作者采用非对称裁剪：
+
+$$
+\epsilon_{low}=0.2
+$$
+
+$$
+\epsilon_{high}=0.28
+$$
+
+因此：
+
+```python
+clipped_ratio = torch.clamp(
+    ratio,
+    0.8,
+    1.28
+)
+```
+
+```text:no-line-numbers
+原始 GRPO：
+
+       0.8         1.0         1.2
+        ├───────────┼───────────┤
+
+
+Clip-Higher：
+
+       0.8         1.0         1.2   1.28
+        ├───────────┼───────────┼─────┤
+                                └─────┘
+                               放宽上界
+```
+
+##### 2.3 为什么要放宽上界？
+
+假设某个 Token 对应正 Advantage，并且：
+
+```text:no-line-numbers
+Old Probability = 0.10
+New Probability = 0.125
+```
+
+那么：
+
+$$
+Ratio=\frac{0.125}{0.10}=1.25
+$$
+
+| | 原始 GRPO | Clip-Higher |
+|---|---:|---:|
+| Ratio | 1.25 | 1.25 |
+| Clip 上界 | 1.20 | 1.28 |
+| 是否触发上界裁剪 | ✅ | ❌ |
+| 能否继续从该策略项获得正向强化 | 否 | 是 |
+
+**原始 GRPO 已经停止鼓励这个 Token 继续提高概率，而 Clip-Higher 仍然允许它继续学习。**
+
+这有助于模型更加积极地探索并强化原本概率较低、但能够带来高奖励的行为。
+
+---
+
+#### 三、Coupled Sampling
+
+这部分我们已经在 DiffuCoder 中深入学习过，直接回顾即可。
+
+```text:no-line-numbers
+原始回答      A B C D E
+
+Partial       A M M D E
+Complement    M B C M M
+```
+
+通过互补 Mask，保证每个 Token 在这一对样本中都恰好参与一次预测。
+
+然后用于估计新旧策略的 Log Probability。
+
+[回顾：DiffuCoder 的 Coupled Sampling 与新旧策略对齐](./diffucoder.md#policy-mask-alignment)
+
+需要注意，Dream-Coder 原文明确说明使用互补采样，但没有在这一节详细说明是否完全沿用了 DiffuCoder 的三份 Mask 评分配置。
+
+---
+
+#### 四、Informative Substitution（有效样本替换）⭐⭐⭐ {#informative-substitution}
+
+我认为这是这一节最值得关注的训练技巧。
+
+##### 4.1 问题：GRPO 中存在大量无效训练样本
+
+假设当前 Batch 包含四道题，每道题生成四个回答。
+
+```text:no-line-numbers
+Prompt 1    ✅  ✅  ✅  ✅
+
+Prompt 2    ❌  ❌  ❌  ❌
+
+Prompt 3    ✅  ❌  ✅  ❌
+
+Prompt 4    ✅  ✅  ❌  ✅
+```
+
+计算组内 Advantage（示意）：
+
+| Prompt | Rewards | Advantages |
+|---|---|---|
+| P1 | 1, 1, 1, 1 | 0, 0, 0, 0 |
+| P2 | 0, 0, 0, 0 | 0, 0, 0, 0 |
+| P3 | 1, 0, 1, 0 | +1, −1, +1, −1 |
+| P4 | 1, 1, 0, 1 | +0.58, +0.58, −1.73, +0.58 |
+
+发现问题了吗？
+
+P1 和 P2 的所有回答，Advantage 全部为零。
+
+```python
+policy_loss = -ratio * advantage
+```
+
+当 Advantage 为零时，这些样本无法提供策略梯度信号。
+
+但是如果不提前处理，依然可能消耗 Forward、Backward 的计算资源。
+
+本例中，16 个回答有 8 个是无效的。
+
+##### 4.2 作者怎么解决？
+
+直接将 Batch 中零 Advantage 的样本，替换为其他具有较高 Advantage 的样本副本。
+
+```text:no-line-numbers
+替换前：
+
+Sample 1     Advantage =  0
+Sample 2     Advantage =  0
+Sample 3     Advantage = +1
+Sample 4     Advantage = -1
+Sample 5     Advantage =  0
+Sample 6     Advantage = +1
+```
+
+```text:no-line-numbers
+替换后（示意）：
+
+Sample 1     Advantage = +1  ← 复制 Sample 3
+Sample 2     Advantage = +1  ← 复制 Sample 6
+Sample 3     Advantage = +1
+Sample 4     Advantage = -1
+Sample 5     Advantage = +1  ← 复制 Sample 3
+Sample 6     Advantage = +1
+```
+
+简化伪代码：
+
+```python
+# 找到零 Advantage 样本
+invalid = advantages == 0
+
+# 找到高 Advantage 样本
+candidates = torch.where(advantages > 0)[0]
+
+# 从有效样本中采样并替换
+if len(candidates) > 0:
+    indices = random_sample(
+        candidates,
+        num=invalid.sum(),
+        replacement=True
+    )
+
+    batch[invalid] = batch[indices]
+```
+
+这里需要复制完整的训练样本，包括对应的 Prompt、Response、Advantage 及相关评分信息，而不是只修改 Advantage 数值。
+
+论文没有公开这一操作的详细筛选阈值和替换比例，以上为原理示意。
+
+##### 4.3 和上一篇的 Difficulty Calibration 有什么区别？
+
+| | [Difficulty Calibration](#difficulty-calibration) | Informative Substitution |
+|---|---|---|
+| 执行时间 | RL 训练之前 | RL 训练过程中 |
+| 依据 | 其他模型的测试表现 | 当前 Rollout 的 Advantage |
+| 操作对象 | 原始数据集 | 当前训练 Batch |
+| 处理方式 | 删除过于简单的题目 | 替换零 Advantage 样本 |
+| 是否需要重新 Rollout | 离线采样评估 | 不需要 |
+
+两者配合使用，尽可能提高有效训练数据的比例。
+
+当然，重复高 Advantage 样本也会改变训练样本的权重分布，并不等同于获得了新的独立训练数据。
+
+---
+
+#### 五、Fast-dLLM：Rollout 加速
+
+作者在 RL 训练中还使用了 [Fast-dLLM](https://arxiv.org/abs/2505.22618) 加速扩散解码。
+
+主要涉及：
+
+- KV Cache 复用。
+- 基于置信度的并行解码。
+
+它主要优化的是 Rollout 阶段，而不是 GRPO Loss。
+
+```text:no-line-numbers
+Rollout                 ← Fast-dLLM
+    ↓
+Reward
+    ↓
+Advantage
+    ↓
+Batch Processing        ← Informative Substitution
+    ↓
+Log Prob Estimation     ← Coupled Sampling
+    ↓
+GRPO Loss               ← Clip-Higher / No KL
+    ↓
+Parameter Update
+```
+
+这张图就把 Dream-Coder 所有的 RL 改进串起来了。
+
+---
+
+#### 六、和 DiffuCoder 的 RL 方案对比
+
+| 技术 | DiffuCoder | Dream-Coder |
+|---|---|---|
+| RL 数据量 | 21K | 17K |
+| Coupled Sampling | ✅ | ✅ |
+| KL 系数 | 0.01 | 0 |
+| Clip 下界 | 0.5 | 0.8 |
+| Clip 上界 | 1.5 | 1.28 |
+| 非对称裁剪 | ❌ | ✅ |
+| Informative Substitution | 未报告 | ✅ |
+| Fast-dLLM 加速 | 未报告 | ✅ |
+| HumanEval 最终成绩 | 73.2 | **82.9** |
+
+注意，Clip-Higher 是相对于常见的对称裁剪区间 `[0.8, 1.2]` 而言，并不是说 Dream-Coder 的 Clip 上界比 DiffuCoder 更大。
+
+**Dream-Coder 的 RL 部分并没有提出一个全新的算法，而是集成了多个已有工作的有效训练策略。**
+
+至此，Dream-Coder 方法部分的四个技术点就全部学习完了。
