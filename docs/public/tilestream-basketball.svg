@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 544 346" font-family="system-ui,sans-serif" font-size="14" fill="#182536">
+  <title>TileStream 篮球示例：从 8 个块到 5 个 Tile</title>
+  <rect width="544" height="346" rx="12" fill="#f6f8fa"/>
+  <defs>
+    <g id="scene">
+      <rect width="240" height="120" fill="#bde4f5"/>
+      <path d="M0 83L42 47L88 86L114 59L162 96H0" fill="#79b5ae"/>
+      <path d="M0 87Q80 78 150 92T240 88V120H0" fill="#499a7a"/>
+      <path d="M9 26h50m12 9h31" stroke="#eafbff" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="180" cy="60" r="49" fill="#f89e49" stroke="#72351b" stroke-width="3"/>
+      <path d="M131 60h98M180 11v98M151 21Q190 60 151 99M209 21Q170 60 209 99" fill="none" stroke="#72351b" stroke-width="3"/>
+    </g>
+    <path id="grid" d="M60 0V120M120 0V120M180 0V120M0 60H240" stroke="white" stroke-width="2"/>
+  </defs>
+  <g font-weight="600"><text x="20" y="25">① 切块 · 8 个候选区域</text><text x="284" y="25">② 打分 · 示例 Bit-cost</text><text x="20" y="194">③ 合并 · 只改变区域划分</text><text x="284" y="194">④ 缩放 · 5 个等大的 Tile</text></g>
+  <g transform="translate(20 36)"><use href="#scene"/><use href="#grid"/></g>
+  <g transform="translate(284 36)" text-anchor="middle" font-size="19">
+    <rect width="120" height="120" fill="#c8ede7"/><rect x="120" width="120" height="120" fill="#ffce9a"/><use href="#grid"/>
+    <text x="30" y="37">1</text><text x="90" y="37">2</text><text x="150" y="37">16</text><text x="210" y="37">21</text>
+    <text x="30" y="97">3</text><text x="90" y="97">4</text><text x="150" y="97">22</text><text x="210" y="97">17</text>
+  </g>
+  <g transform="translate(20 205)"><use href="#scene"/><path d="M180 0V120M120 60H240" stroke="white" stroke-width="2"/><rect x="2" y="2" width="116" height="116" fill="none" stroke="#005c55" stroke-width="4"/></g>
+  <g transform="translate(284 205)">
+    <svg x="17" y="32" width="56" height="56" viewBox="0 0 120 120" overflow="hidden"><use href="#scene"/></svg>
+    <rect x="17" y="32" width="56" height="56" stroke="#00877b" fill="none" stroke-width="2"/><text x="91" y="67" font-size="22">+</text>
+    <svg x="122" y="2" width="56" height="56" viewBox="120 0 60 60" overflow="hidden"><use href="#scene"/></svg>
+    <svg x="182" y="2" width="56" height="56" viewBox="180 0 60 60" overflow="hidden"><use href="#scene"/></svg>
+    <svg x="122" y="62" width="56" height="56" viewBox="120 60 60 60" overflow="hidden"><use href="#scene"/></svg>
+    <svg x="182" y="62" width="56" height="56" viewBox="180 60 60 60" overflow="hidden"><use href="#scene"/></svg>
+  </g>
+</svg>
