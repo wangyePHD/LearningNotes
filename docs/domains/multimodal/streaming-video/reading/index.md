@@ -27,6 +27,15 @@ outline: false
         <div><b>训练</b>共享 ViT 混合预训练<br>3D-RoPE 保留时空位置，用聚类伪标签学习语义，再与 LLM 对齐。</div>
         <div><b>证据</b><a href="https://arxiv.org/pdf/2602.08683#page=12">表 4 · 同一编码器</a><br>同为 2,048 个 Patch，Diving48 提升 9.6 个百分点，Kinetics-400 只提升 0.1 个点。</div>
         <div><b>局限</b>表征更好 ≠ 端到端加速<br>省下的空间预算用在了更多时刻。</div>
+        <div>
+          <a class="paper" href="../../lmms-lab/llava-onevision-2.html"><strong>LLaVA-OneVision-2 ↗</strong><span>训练好的视觉塔怎么接入 Qwen3-8B？</span></a>
+          <div class="twigs">
+            <div><b>做法</b>用 MLP 接到 Qwen。按编码开销分段，选相邻 RGB 块拼成画布，保留原时空位置。</div>
+            <div><b>训练</b>前三阶段普通抽帧，最后才对部分长视频引入 Codec。没有 RL。</div>
+            <div><b>证据</b>128 帧预算下，跳绳周期定位 JumpScore +29.5，VideoMME-L-sub −0.1。</div>
+            <div><b>个人判断</b>贡献偏工程整合，复杂度主要在视觉前端。仍依赖全视频统计，不能直接在线分配预算。</div>
+          </div>
+        </div>
       </div>
     </section>
   </div>
