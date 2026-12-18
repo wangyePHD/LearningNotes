@@ -27,7 +27,14 @@ const sections = [
       'rlhf-book': 'RLHF Book 精读',
     },
   },
-  { dir: 'domains/multimodal', title: '多模态与跨模态对齐', overview: '领域概览与路线图' },
+  {
+    dir: 'domains/multimodal',
+    title: '多模态学习',
+    overview: '专区概览',
+    subgroups: {
+      'streaming-video': '流式视频理解',
+    },
+  },
   {
     dir: 'domains/rl-aigc',
     title: 'AIGC 强化学习后训练',
@@ -125,7 +132,8 @@ export default defineConfig({
           { text: '图像与视觉 (CV & Image)', link: '/domains/vision/' },
           { text: '语言与推理 (LLM & Reasoning)', link: '/domains/llm/' },
           { text: '扩散语言模型（dLLM）', link: '/domains/llm/dllm/' },
-          { text: '多模态与语音 (Multimodal)', link: '/domains/multimodal/' },
+          { text: '多模态学习', link: '/domains/multimodal/' },
+          { text: '流式视频理解', link: '/domains/multimodal/streaming-video/' },
           { text: 'AIGC 强化学习 (RL for AIGC)', link: '/domains/rl-aigc/' },
           { text: 'RL 训练效率专区', link: '/domains/rl-aigc/efficiency/' },
           { text: 'OPD 子专题', link: '/domains/rl-aigc/opd/' },

@@ -34,7 +34,7 @@ const researchAreas = [
   { title: '视频模型 (Video Intelligence)', href: '/domains/video/', description: 'Spatio-Temporal Attention 时空复杂度推导、3D Causal VAE、Video DiT 架构演进与时空物理一致性。' },
   { title: '图像与视觉 (CV & Image)', href: '/domains/vision/', description: 'ControlNet 空间结构可控生成原理解析、Zero-Conv 数学稳定性证明、风格迁移与定制生成。' },
   { title: '语言模型与推理 (LLM)', href: '/domains/llm/', description: 'DeepSeek-R1 慢思考涌现机制、GRPO 组相对策略优化数学目标、强化学习自省与思维链。' },
-  { title: '多模态与对齐 (Multimodal)', href: '/domains/multimodal/', description: 'CLIP 跨模态双塔对比学习、InfoNCE 对称损失推导、统一理解与生成表征对齐。' },
+  { title: '多模态学习', href: '/domains/multimodal/', description: 'CLIP 跨模态双塔对比学习、InfoNCE 对称损失推导、统一理解与生成表征对齐。' },
   { title: 'AIGC 强化学习后训练 (RL for AIGC)', href: '/domains/rl-aigc/', description: '扩散/流模型后训练全闭环：Reward 覆盖率与鲁棒性、Rubric checklist 自动生产、one-sided veto 反 hacking、LoRA soup 权重集成、Prompt 过滤与评测协议。' },
   { title: '智能体系统与工具编排 (Agent)', href: '/domains/agent/', description: 'Agent Loop 形式化为受控马尔可夫链、结构化输出 q^n 可靠性契约、AoT 依赖图拓扑调度与关键路径分析。' },
   { title: 'RSI：递归自我改进', href: '/domains/rsi/', description: 'RSI 论文笔记：通俗理解、方法模块与代码、实验结果和消融分析。' },
