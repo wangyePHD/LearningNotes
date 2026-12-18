@@ -61,6 +61,14 @@ const sections = [
   { dir: 'foundations', title: '通用理论基石', overview: '基石模块概览' },
   { dir: 'infra', title: '算力与系统工程', overview: '工程基建概览' },
   { dir: 'projects', title: '个人复现与落地项目', overview: '项目概览与看板' },
+  {
+    dir: 'projects/open-source',
+    title: '开源项目学习',
+    overview: '项目目录',
+    subgroups: {
+      'open-instruct': 'Open Instruct · Nathan Lambert',
+    },
+  },
   { dir: 'ideas', title: '科研灵感空间', overview: '科研 Idea 灵感池' },
   { dir: 'daily-arxiv', title: '每日 arXiv 速览', overview: '每日速览索引与用法' },
   { dir: 'x-research-radar', title: 'X 科研雷达', overview: '按日期归档' },
@@ -163,7 +171,8 @@ export default defineConfig({
         items: [
           { text: '想学清单', link: '/want-to-learn/', activeMatch: '^/want-to-learn/' },
           { text: 'Idea 池', link: '/ideas/' },
-          { text: '实战项目', link: '/projects/' }
+          { text: '开源项目学习', link: '/projects/open-source/' },
+          { text: '实战项目', link: '/projects/', activeMatch: '^/projects/(?!open-source/)' }
         ]
       },
       { text: '知识标签', link: '/tags/' },
