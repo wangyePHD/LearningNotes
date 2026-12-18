@@ -1,7 +1,7 @@
 ---
 type: paper
 tags: ['LLM', 'Diffusion', 'RL']
-status: reading
+status: done
 group: 'Coding dLLM · 逐篇阅读'
 summary: 'Dream-Coder 7B: An Open Diffusion Language Model for Code'
 prev: false
@@ -1210,3 +1210,408 @@ Parameter Update
 **Dream-Coder 的 RL 部分并没有提出一个全新的算法，而是集成了多个已有工作的有效训练策略。**
 
 至此，Dream-Coder 方法部分的四个技术点就全部学习完了。
+
+## Dream-Coder · 第五章 Experiments {#experiments}
+
+这一章我们重点看三个问题：
+
+1. 322B Tokens 的扩散预训练，到底带来了多少收益？
+2. 为什么 Dream-Coder 经过后训练，比 DiffuCoder 强这么多？
+3. 模型是否真的具备自适应生成顺序的能力？
+
+其中第二个问题，是我们[第一阶段开始阅读之前](./coding-reading.md#phase-01-overview)就留下的疑问。
+
+---
+
+### 一、Base Model 性能对比 {#base-models}
+
+📄 [原论文 Table 1，第 6 页](https://arxiv.org/pdf/2509.01142#page=6)
+
+首先比较尚未经过 SFT 和 RL 的基础模型。
+
+#### 1.1 代码生成能力
+
+| Benchmark | Qwen2.5-Coder | DiffuCoder | Dream-Coder |
+|---|---:|---:|---:|
+| HumanEval | 61.6 | **67.1** | 66.5 |
+| HumanEval+ | 53.0 | **60.4** | **60.4** |
+| MBPP | **75.9** | 74.2 | **75.9** |
+| MBPP+ | **62.9** | 60.9 | 61.6 |
+| BigCodeBench Full | **45.8** | 40.2 | 38.5 |
+| BigCodeBench Hard | **16.2** | 12.8 | 14.2 |
+| **Average** | 52.6 | 52.6 | **52.9** |
+
+三个模型的代码能力几乎处于同一水平。
+
+但是我们回顾一下预训练配置：
+
+| | DiffuCoder | Dream-Coder |
+|---|---|---|
+| 初始化 | Qwen2.5-Coder-7B | Qwen2.5-Coder-7B |
+| 扩散预训练量 | 130B | 322B |
+| 自适应噪声调度 | 未明确采用 | CART |
+| Coding Average | 52.6 | 52.9 |
+
+Dream-Coder 使用了约 **2.5 倍的扩散预训练数据量**，但是代码 Benchmark 平均分只高出了 0.3 个百分点。
+
+那么多出来的数据白训练了吗？
+
+我们再看看其他能力。
+
+#### 1.2 通用语言理解能力
+
+📄 [Table 2](https://arxiv.org/pdf/2509.01142#page=6)
+
+| Benchmark | Qwen2.5-Coder | DiffuCoder | Dream-Coder |
+|---|---:|---:|---:|
+| MMLU | **68.1** | 57.3 | 65.6 |
+| ARC-C | 48.6 | 48.0 | **53.8** |
+| HellaSwag | **75.6** | 60.1 | 67.3 |
+| WinoGrande | **72.3** | 60.5 | 66.2 |
+| PIQA | **79.6** | 68.9 | 73.3 |
+| RACE | 37.8 | 40.2 | **43.4** |
+| **Average** | **63.7** | 55.8 | 61.6 |
+
+Dream-Coder 相比 DiffuCoder 提升了 **5.8 个百分点**。
+
+#### 1.3 数学与科学推理能力
+
+📄 [Table 3](https://arxiv.org/pdf/2509.01142#page=6)
+
+| Benchmark | Qwen2.5-Coder | DiffuCoder | Dream-Coder |
+|---|---:|---:|---:|
+| GSM8K | **84.2** | 51.8 | 71.1 |
+| MATH | **43.5** | 17.3 | 33.7 |
+| GPQA | **35.9** | 25.7 | 32.4 |
+| **Average** | **54.5** | 31.6 | 45.7 |
+
+这次差距更加明显。
+
+Dream-Coder 相比 DiffuCoder 提升了 **14.1 个百分点**。
+
+#### 1.4 第一个重要发现 ⭐
+
+| 能力 | DiffuCoder | Dream-Coder | 提升 |
+|---|---:|---:|---:|
+| 代码生成 | 52.6 | 52.9 | +0.3 |
+| 通用语言理解 | 55.8 | 61.6 | +5.8 |
+| 数学与科学推理 | 31.6 | 45.7 | **+14.1** |
+
+**虽然两个 Base Model 在代码生成 Benchmark 上表现接近，但是它们的综合基础能力并不相同。**
+
+还记得我们阅读 [DiffuLLaMA](./diffullama.md#ar-comparison) 时讨论的能力损失问题吗？
+
+```text:no-line-numbers
+                 Qwen2.5-Coder
+                       │
+            ┌──────────┴──────────┐
+            ▼                     ▼
+        DiffuCoder            Dream-Coder
+            │                     │
+       代码能力保留            代码能力保留
+       通用能力下降            通用能力下降较少
+       数学能力明显下降         数学能力下降较少
+```
+
+**我的理解：** Dream-Coder 在转换过程中更好地保留了原始 AR 模型的综合能力，这可能为后续 SFT 和 RL 提供了更好的基础。
+
+但论文没有严格控制预训练数据量、数据配比和 CART 等变量，因此不能确定是哪一个因素带来的收益。
+
+---
+
+### 二、Instruct Model 性能对比 ⭐⭐⭐ {#instruct-models}
+
+接下来进入我们最关心的实验。
+
+📄 [原论文 Table 4、Table 5，第 7 页](https://arxiv.org/pdf/2509.01142#page=7)
+
+#### 2.1 后训练后的代码生成能力
+
+| Benchmark | Qwen2.5-Coder-Instruct | DiffuCoder + RL | Dream-Coder-Instruct |
+|---|---:|---:|---:|
+| HumanEval | **88.4** | 73.2 | 82.9 |
+| MBPP | **83.5** | 78.6 | 79.6 |
+| EvalPlus | **77.9** | 67.9 | 73.1 |
+| BigCodeBench Full | **41.0** | 37.5 | 37.1 |
+| BigCodeBench Hard | **18.2** | 10.8 | 17.6 |
+
+Dream-Coder 在五项指标中的四项超过了 DiffuCoder，并且进一步缩小了与原始 AR Instruct 模型的差距。
+
+#### 2.2 更具挑战性的代码任务：LiveCodeBench
+
+LiveCodeBench 包含具有时间划分的编程竞赛题，更适合观察模型解决新算法问题的能力。
+
+本次评测使用 2024.10—2025.05 的题目。
+
+| 模型 | Full | Easy | Medium | Hard |
+|---|---:|---:|---:|---:|
+| Claude 3 Haiku | 21.2 | 63.8 | 12.6 | 3.7 |
+| Mercury Coder Small | **22.9** | **69.0** | **15.2** | 2.6 |
+| OpenCoder-8B | 10.6 | 34.4 | 5.1 | 1.2 |
+| Qwen2.5-Coder-7B | 19.3 | 62.7 | 7.4 | 3.4 |
+| Seed-Coder-8B | 20.9 | 62.3 | 15.1 | 1.9 |
+| DiffuCoder-7B | 10.3 | 35.7 | 2.9 | 1.3 |
+| **Dream-Coder-7B** | **21.4** | **64.3** | **12.4** | **3.9** |
+
+这里比较的都是后训练版本。
+
+看一下性能差距：
+
+```text:no-line-numbers
+LiveCodeBench Pass@1
+
+DiffuCoder       ██████████               10.3
+
+Qwen2.5-Coder    ███████████████████      19.3
+
+Seed-Coder       █████████████████████    20.9
+
+Dream-Coder      █████████████████████    21.4
+
+Mercury Coder    ███████████████████████  22.9
+```
+
+Dream-Coder 在这个任务上：
+
+- 相比 DiffuCoder 提升 11.1 个百分点。
+- 相比 Qwen2.5-Coder-Instruct 提升 2.1 个百分点。
+- 已经接近商业扩散代码模型 Mercury Coder Small。
+
+这也是为什么作者在 Abstract 中重点强调 LiveCodeBench 的成绩。
+
+---
+
+### 三、为什么 Dream-Coder 比 DiffuCoder 强这么多？ {#post-training-gap}
+
+终于可以回答我们最初留下的问题了。
+
+#### 3.1 分别观察每个训练阶段
+
+原论文 Figure 2 展示了 Dream-Coder 在 SFT 和 RL 阶段的性能变化。
+
+📄 [Figure 2，第 5 页](https://arxiv.org/pdf/2509.01142#page=5)
+
+![Dream-Coder Figure 2：红柱是 SFT 模型，蓝柱是进一步做完 RL 的 Instruct 模型。第一组是 HumanEval。](./assets/dream-coder-fig2.png)
+
+结合之前 DiffuCoder 的实验结果，我们可以整理出：
+
+| HumanEval | DiffuCoder | Dream-Coder |
+|---|---:|---:|
+| 原始 AR Base | 61.6 | 61.6 |
+| Diffusion Base | 67.1 | 66.5 |
+| SFT | 72.0 | 约 79 |
+| RL | 73.2 | 82.9 |
+
+*Dream-Coder SFT 成绩根据 Figure 2 近似读取。*
+
+```text:no-line-numbers
+              DiffuCoder          Dream-Coder
+
+AR Base          61.6                 61.6
+                   ↓                    ↓
+Diffusion Base   67.1                 66.5
+                   ↓                    ↓
+SFT              72.0                 ~79
+                   ↓                    ↓
+RL               73.2                 82.9
+```
+
+发现了吗？
+
+**两个模型的大部分 HumanEval 性能差距，在 SFT 阶段就已经产生了，而不是全部来自 RL。**
+
+#### 3.2 SFT 阶段有什么区别？
+
+| | DiffuCoder | Dream-Coder |
+|---|---|---|
+| Dataset | OpenCoder SFT | Ling-Coder-SFT |
+| 样本数量 | 436K | **5M** |
+| Random Truncation | 未采用该方案 | ✅ |
+| Padding Penalty（推理） | 未报告 | ✅ |
+| HumanEval 增益 | +4.9 | 约 +12.5 |
+
+Dream-Coder 使用的 SFT 样本数量约为 DiffuCoder 的 **11.5 倍**。
+
+同时还优化了 Padding 相关的训练和推理策略。
+
+#### 3.3 RL 阶段有什么区别？
+
+| | DiffuCoder | Dream-Coder |
+|---|---|---|
+| RL 数据 | 21K | 17K |
+| Coupled Sampling | ✅ | ✅ |
+| KL Loss | 使用 | 移除 |
+| Clip-Higher | 未采用 | ✅ |
+| Informative Substitution | 未报告 | ✅ |
+| HumanEval 增益 | +1.2 | 约 +3.9 |
+
+Dream-Coder 虽然使用了更少的 RL 数据，但是训练策略更加丰富。
+
+#### 3.4 我的判断
+
+Dream-Coder 最终取得更好的成绩，可能与三个因素共同有关：
+
+```text:no-line-numbers
+① 更好的综合基础能力
+          +
+② 更大规模的 SFT 数据与 Padding 优化
+          +
+③ 更完善的 RL Training Recipe
+          ↓
+   更强的 Dream-Coder-Instruct
+```
+
+**但是论文没有提供充分的逐项消融实验，因此我们只能判断性能差距主要出现在哪个阶段，不能确定每项技术分别贡献了多少。**
+
+这一点是我认为这篇论文在实验设计上的不足。
+
+---
+
+### 四、Generation Patterns：自适应生成模式 {#generation-patterns}
+
+📄 [Section 5.4，Figure 3，第 7–8 页](https://arxiv.org/pdf/2509.01142#page=8)
+
+还记得我们在 [Motivation](#motivation) 中提出的问题吗？
+
+> 人类面对不同编程任务时，会自然地采用不同的解决顺序。那么扩散模型能否也做到这一点？
+
+作者通过真实的生成轨迹进行了可视化。
+
+![Dream-Coder Figure 3：左侧是 LiveCodeBench 的框架优先生成，右上是 BigCodeBench 的顺序补全，右下是 CRUXEval 的交错推理](./assets/dream-coder-fig3.png)
+
+**读图方式：颜色越浅，生成越早；颜色越深，生成越晚。**
+
+#### 4.1 Sketch-First Scaffolding（先搭框架）
+
+对应 Figure 3(a)，LiveCodeBench。
+
+仔细观察左边的代码。
+
+可以发现不同函数之间的颜色并不是严格从上到下逐渐变深的。
+
+模型可能先确定：
+
+- 函数定义。
+- 变量声明。
+- 控制流结构。
+- 主函数框架。
+
+之后再填充具体实现。
+
+```python
+def solve():
+    [MASK]
+
+def process():
+    [MASK]
+
+def main():
+    [MASK]
+```
+
+这种方式适用于需要完整程序结构的复杂算法任务。
+
+#### 4.2 Left-to-Right Completion（顺序补全）
+
+对应 Figure 3(b)，BigCodeBench。
+
+对于相对简单的函数补全，模型的生成顺序整体更加接近 AR。
+
+```text:no-line-numbers
+def → function → ( → x → ) → : → return → ...
+```
+
+说明模型并不需要在所有任务上都刻意追求非自回归生成。
+
+#### 4.3 Interleaved Reasoning（交错推理）
+
+对应 Figure 3(c)，CRUXEval。
+
+在代码理解任务中，模型可能先生成部分关键推理结果，再回头补充中间的逻辑描述。
+
+```text:no-line-numbers
+中间推理步骤1    较早生成
+中间推理步骤2    较晚生成
+关键逻辑判断     较早生成
+辅助解释         较晚生成
+最终答案         较早生成
+```
+
+生成过程并不严格遵循最终文本的排列顺序。
+
+---
+
+#### 4.4 这些行为是人为设计的吗？
+
+不是。
+
+作者明确指出：
+
+> Importantly, these patterns are not pre-programmed but emerge naturally from the diffusion training process.
+
+作者没有显式设计一个 Router：
+
+```python
+if task == "complex_algorithm":
+    sketch_first_generation()
+
+elif task == "simple_completion":
+    autoregressive_generation()
+```
+
+而是认为这些行为在扩散训练过程中自然涌现。
+
+不过，我认为这里需要区分三个层次：
+
+| 结论 | 实验证据 |
+|---|---|
+| 模型确实存在不同的 Token 生成顺序 | ✅ 可视化支持 |
+| 不同任务可能呈现不同生成模式 | ✅ 样例支持 |
+| 模型真正理解任务复杂度并主动选择最优生成策略 | 尚未充分证明 |
+
+相比上一篇 DiffuCoder 提出的 [Local / Global AR-ness 定量指标](./diffucoder.md#ar-ness)，这篇论文对生成行为的研究主要停留在定性分析层面。
+
+---
+
+### 五、Dream-Coder 全文总结 {#summary}
+
+我认为这篇论文最值得记住的是以下几个技术点。
+
+| 技术 | 核心思想 |
+|---|---|
+| CART | 根据每个 Token 周围的上下文信息调整训练权重 |
+| Random Truncation | 减少 SFT 阶段的 Padding 浪费 |
+| Padding Penalty | 推理时抑制过早生成 PAD |
+| Difficulty Calibration | 离线过滤过于简单的 RL 题目 |
+| Informative Substitution | 在线替换零 Advantage 样本 |
+| Improved GRPO Recipe | 结合多种策略改善 RL 训练 |
+| Adaptive Generation | 不同任务呈现不同的生成顺序 |
+
+如果让我用一句话评价这篇论文：
+
+**Dream-Coder 的主要价值不在于提出了一个全新的扩散算法，而在于展示了如何通过更加系统的训练配方，将一个 AR 代码模型转换为具有较强竞争力的扩散代码模型。**
+
+---
+
+### 六、第一阶段三篇论文的研究脉络 {#phase-01-summary}
+
+现在回头看，我们已经读完了第一阶段的三篇工作。
+
+| 论文 | 核心研究问题 | 最重要的收获 |
+|---|---|---|
+| [DiffuLLaMA](./diffullama.md) | 如何将 AR 转换为 Diffusion？ | Attention Adaptation + Shift Operation |
+| [DiffuCoder](./diffucoder.md) | 扩散模型究竟是如何生成代码的？ | AR-ness + Entropy Sink + Coupled-GRPO |
+| Dream-Coder | 如何构建一个高性能的 Coding dLLM？ | 完整的 Pre-training、SFT、RL Recipe |
+
+```text:no-line-numbers
+DiffuLLaMA
+解决模型转换的可行性
+          ↓
+DiffuCoder
+理解生成机制，设计后训练算法
+          ↓
+Dream-Coder
+完善整个训练体系，提升最终能力
+```
+
+**至此，第一阶段的三篇论文就可以正式结束了。**
