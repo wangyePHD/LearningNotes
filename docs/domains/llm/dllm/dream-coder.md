@@ -119,7 +119,7 @@ class Transformer:
 ### Overview：方法部分重点学习的四个问题 {#method-overview}
 
 1. **[自适应噪声调度（Pre-training）](#cart)**：如何根据上下文调整不同 Token 的训练权重？
-2. **Random Truncation & Padding Penalty（SFT & Inference）**：如何减少 Padding 浪费，避免模型过早结束生成？
+2. **[Random Truncation & Padding Penalty（SFT & Inference）](#padding)**：如何减少 Padding 浪费，避免模型过早结束生成？
 3. **RL Data Curation（数据筛选）**：如何筛选高质量、难度合适的强化学习数据？
 4. **Improved GRPO（强化学习）**：如何通过 Clip-Higher、互补采样、无效样本替换等策略提升 RL 效果？
 
@@ -380,3 +380,281 @@ def compute_cart_weights(mask, p=0.5):
 **一句话理解：传统方法认为同一句话中所有被遮盖的 Token 面对相同的噪声水平，而 CART 认为每个 Token 周围的信息丰富程度不同，因此应该分别计算训练权重。**
 
 最后需要说明，Dream-Coder 原文没有单独提供 CART 的消融实验，因此暂时无法判断它具体贡献了多少性能提升。
+
+### ② Random Truncation & Padding Penalty {#padding}
+
+📄 [Dream-Coder §4.1，第 4 页](https://arxiv.org/pdf/2509.01142#page=4)
+
+这一节正式进入 SFT 阶段。作者使用了 **500 万条 Ling-Coder-SFT 指令数据**。
+
+训练过程中，作者发现了两个问题：
+
+- 大量 Padding Token 导致训练效率低下。
+- 模型倾向于过早生成 Padding Token，导致回答提前结束。
+
+因此提出了两个解决方案。
+
+#### 一、为什么扩散语言模型会有 Padding 问题？
+
+首先理解 AR 和 Diffusion 在生成长度上的区别。
+
+##### AR 模型
+
+```text:no-line-numbers
+Prompt → A → B → C → D → EOS
+```
+
+生成 EOS 就结束了，回答长度可以自然变化。
+
+##### Masked Diffusion 模型
+
+通常需要提前指定生成序列的长度。
+
+假设预设生成长度为 10，但实际回答只需要 4 个 Token：
+
+```text:no-line-numbers
+初始状态    M M M M M M M M M M
+
+最终结果    A B C D P P P P P P
+```
+
+其中 `P` 表示 `[PAD]`。
+
+在 Dream-Coder 的方案中，模型需要学习哪些位置应该生成有效内容，哪些位置应该生成 PAD。
+
+**换句话说，模型不仅要学习生成什么，还要学习回答应该在哪里结束。**
+
+这就带来了下面两个问题。
+
+---
+
+#### 二、Random Truncation（随机截断） {#random-truncation}
+
+##### 2.1 问题：Padding 太多
+
+假设当前 Batch 有四个回答，长度分别为：
+
+```text:no-line-numbers
+Response 1：3 Tokens
+Response 2：5 Tokens
+Response 3：8 Tokens
+Response 4：10 Tokens
+```
+
+如果全部补齐到最长回答：
+
+```text:no-line-numbers
+Sample 1    A B C P P P P P P P
+Sample 2    A B C D E P P P P P
+Sample 3    A B C D E F G H P P
+Sample 4    A B C D E F G H I J
+```
+
+统计一下：
+
+| | Token 数量 |
+|---|---:|
+| 总 Token | 40 |
+| 有效 Token | 26 |
+| Padding Token | 14 |
+| Padding 占比 | 35% |
+
+不仅浪费计算资源，而且在本文的训练方式中，过多的 Padding 还会贡献大量 Loss。
+
+模型可能花费大量精力学习如何预测 `[PAD]`。
+
+##### 2.2 作者怎么解决？
+
+![Dream-Coder Figure 1(a)：左边是原始样本，右边是随机截断并补齐后的 Batch，虚线表示截断位置](./assets/dream-coder-fig1a.png)
+
+*Figure 1(a)：蓝色 P 表示 Prompt，灰色 R 表示 Response，白色表示 Padding。下方的字母示例只展示回答部分，用 P 表示 Padding。*
+
+作者的方法非常简单：
+
+**从当前 Batch 中随机选择一个样本，以它的回答长度作为整个 Batch 的截断长度。**
+
+假设随机选中了 Sample 2，长度为 5。
+
+```text:no-line-numbers
+截断前：
+
+Sample 1    A B C P P │ P P P P P
+Sample 2    A B C D E │ P P P P P
+Sample 3    A B C D E │ F G H P P
+Sample 4    A B C D E │ F G H I J
+                      ↑
+                   截断位置
+```
+
+截断后：
+
+```text:no-line-numbers
+Sample 1    A B C P P
+Sample 2    A B C D E
+Sample 3    A B C D E
+Sample 4    A B C D E
+```
+
+| | 截断前 | 截断后 |
+|---|---:|---:|
+| 总 Token | 40 | 20 |
+| 有效 Token | 26 | 18 |
+| Padding Token | 14 | 2 |
+| 有效 Token 占比 | 65% | **90%** |
+
+虽然部分较长回答被截断了，但是有效 Token 占比明显提高。
+
+##### 简化代码
+
+```python
+# 当前 Batch 的真实回答长度
+lengths = [3, 5, 8, 10]
+
+# 随机选择一个截断长度
+cutoff = random.choice(lengths)
+
+# 对回答部分进行截断
+responses = responses[:, :cutoff]
+```
+
+**为什么是随机截断，而不是始终选择最短的？**
+
+直观理解是，如果始终选择最短回答，长回答后面的内容就很难得到训练。随机选择则可以在不同 Batch 中保留不同长度的监督信息。
+
+这是对该设计的直观解释。
+
+---
+
+#### 三、Padding Penalty（填充惩罚） {#padding-penalty}
+
+Random Truncation 解决的是训练阶段的问题。
+
+Padding Penalty 解决的是**推理阶段的问题**。
+
+##### 3.1 问题：模型过早生成 PAD
+
+假设模型需要生成：
+
+```python
+def add(a, b):
+    return a + b
+```
+
+正常的去噪过程应该逐渐恢复代码。
+
+但是作者发现，在较高的 Sampling Temperature 下，模型容易过早预测 `[PAD]`。
+
+```text:no-line-numbers
+Step 0    M M M M M M M M M M
+Step 1    A M M M M M P P P P
+Step 2    A B M M P P P P P P
+Step 3    A B C P P P P P P P
+```
+
+本来需要生成 6 个有效 Token，结果只生成了 3 个。
+
+这就可能导致代码不完整。
+
+更重要的是，还记得 [DiffuCoder 第四章](./diffucoder.md#generation-diversity)的结论吗？
+
+**提高 Temperature 有助于增加生成多样性，为 RL 提供更丰富的探索空间。**
+
+但是如果提高 Temperature 又导致大量提前结束的回答，就会影响生成质量。
+
+##### 3.2 作者怎么解决？
+
+直接降低 `[PAD]` Token 的 Logits。
+
+假设某个位置的预测结果为：
+
+| Token | 原始 Logits | 惩罚后 Logits（示意） |
+|---|---:|---:|
+| `return` | 5.0 | 5.0 |
+| `if` | 3.0 | 3.0 |
+| `for` | 2.0 | 2.0 |
+| `[PAD]` | **6.0** | **1.0** |
+
+这样模型就不容易过早选择 PAD。
+
+但作者并不是在整个生成过程中始终施加相同的惩罚。
+
+而是采用 **Gradually Decaying Penalty（逐渐衰减的惩罚）**。
+
+```text:no-line-numbers
+Penalty
+   ↑
+   │███
+   │██████
+   │█████████
+   │████████████
+   │███████████████
+   └────────────────→ Decoding Steps
+      前期       后期
+
+     强惩罚      弱惩罚
+```
+
+- 去噪前期：优先生成有效内容，抑制 PAD。
+- 去噪后期：逐渐允许模型确定生成长度。
+
+##### 简化伪代码
+
+```python
+for step in range(num_steps):
+
+    logits = model(xt).logits
+
+    # 随去噪过程逐渐减弱惩罚
+    progress = step / max(num_steps - 1, 1)
+
+    penalty = initial_penalty * (1 - progress)
+
+    logits[..., PAD_ID] -= penalty
+
+    xt = denoise_step(logits, xt)
+```
+
+这里采用线性衰减进行示意，论文正文没有明确给出具体的衰减公式。
+
+---
+
+#### 四、实验效果如何？ {#padding-results}
+
+📄 [Figure 1(b)，第 4 页](https://arxiv.org/pdf/2509.01142#page=4)
+
+作者比较了不同 Temperature 和 Padding Penalty 下的 Pass@K。
+
+![Dream-Coder Figure 1(b)：低温下蓝线和黄线接近，高温加入惩罚后绿线明显高于红线](./assets/dream-coder-fig1b.png)
+
+根据原图近似读数：
+
+| Temperature | Padding Penalty | Pass@1 | Pass@5 |
+|---|---|---:|---:|
+| 0.1 | 不使用 | 77% | 77% |
+| 0.1 | 使用 | 78% | 78% |
+| 1.0 | 不使用 | 51% | 62% |
+| 1.0 | 使用 | **71%** | **85%** |
+
+可以发现：
+
+- 低温度下，Padding Penalty 的收益很小。
+- 高温度下，Padding Penalty 的收益非常明显。
+- Temperature = 1.0 时，Pass@5 提升了约 **23 个百分点**。
+
+这说明 Padding Penalty 对高温采样下的生成稳定性尤其重要。
+
+---
+
+#### 五、这一节总结
+
+| | Random Truncation | Padding Penalty |
+|---|---|---|
+| 使用阶段 | SFT 训练 | Inference 推理 |
+| 修改对象 | 输入序列长度 | PAD Token 的 Logits |
+| 解决问题 | Padding 过多 | 过早生成 Padding |
+| 核心方法 | 随机选择 Batch 内的截断长度 | 逐渐衰减 PAD 惩罚 |
+| 主要收益 | 提高有效 Token 占比 | 稳定生成长度和质量 |
+
+**一句话理解：训练时少让模型学习无意义的 Padding，推理时别让模型太早决定结束生成。**
+
+这两个方法都没有涉及复杂的网络结构或数学设计，但却直接解决了扩散语言模型在变长文本生成中的实际问题。
