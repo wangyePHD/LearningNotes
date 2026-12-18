@@ -2,37 +2,130 @@
 
 [返回多模态学习专区](../)
 
-## 研究概览与脑图
+## 一、流式视频理解：当前研究进展
 
-流式视频理解的难点是：**视频还在继续，模型只能根据已经看到的内容，决定下一刻该看什么、记什么、什么时候开口。** 早期工作主要压缩历史画面，让模型在有限的上下文中回答问题。近期研究把一部分决策提前到视觉编码之前：用视频码流里的运动和残差信息，决定哪些区域值得细看。记忆研究则开始区分「画面变了」和「出现了预料之外的新信息」。当模型还要主动提醒用户时，除了答得对，还要看它能否及时响应、长时间运行而不积压。
+流式视频理解（Streaming Video Understanding）正在从早期的**长视频压缩与在线问答**，逐渐发展为具备**持续感知、动态记忆、主动响应和实时交互**能力的多模态系统。早期工作主要解决视频不断输入导致的上下文膨胀问题，通过 Memory Bank、Token Compression 和 KV Cache 管理历史信息；近期工作则开始将优化前移至视觉编码阶段，研究如何根据视觉变化量动态分配计算资源。同时，模型也从被动等待用户提问，发展到自主判断何时观察、何时记忆、何时回答。最新的趋势是结合视频编码器（Codec）、世界模型（World Model）和持久化视觉记忆，使模型只为新增的、有价值的信息付出计算代价。
+
+### 研究方向脑图
+
+绿色标出直接利用视频码流的工作 · 2026.12
 
 <div class="stream-map" role="group" aria-label="流式视频理解的五个研究问题">
   <strong>流式视频理解</strong>
   <dl>
     <div>
       <dt>何时看？</dt>
-      <dd>根据新增信息量调整采样频率。<br><a class="codec" href="https://arxiv.org/abs/2612.05248">CoTAC</a></dd>
+      <dd>按新信息量调整采样频率<br><a class="codec" href="https://arxiv.org/abs/2612.05248">CoTAC</a> · 编码比特数决定采样时机</dd>
     </div>
     <div>
       <dt>看哪里？</dt>
-      <dd>挑选变化区域，或让不同区域保留不同粒度的细节。<br><a class="codec" href="https://arxiv.org/abs/2607.24904">Mage-VL</a> · <a class="codec" href="https://arxiv.org/abs/2612.24502">TileStream</a> · <a href="https://arxiv.org/abs/2612.05508">StreamViT-Prune</a></dd>
+      <dd>选区域、调分辨率、提前停止编码<br><a class="codec" href="https://arxiv.org/abs/2607.24904">Mage-VL</a> · <a class="codec" href="https://arxiv.org/abs/2612.24502">TileStream</a> · <a href="https://arxiv.org/abs/2612.05508">StreamViT-Prune</a></dd>
     </div>
     <div>
       <dt>记什么？</dt>
-      <dd>在有限记忆里，优先留下历史信息难以解释的新证据。<br><a class="codec" href="https://arxiv.org/abs/2612.05248">CoTAC</a> · <a href="https://arxiv.org/abs/2606.25658">CausalMem</a> · <a href="https://arxiv.org/abs/2611.31765">Dreamcatcher</a></dd>
+      <dd>固定容量下留住新增证据<br><a class="codec" href="https://arxiv.org/abs/2612.05248">CoTAC</a> · <a href="https://arxiv.org/abs/2606.25658">CausalMem</a> · <a href="https://arxiv.org/abs/2611.31765">Dreamcatcher</a></dd>
     </div>
     <div>
       <dt>何时说？</dt>
-      <dd>判断是继续观察，还是主动提醒用户。<br><a class="codec" href="https://arxiv.org/abs/2607.24904">Mage-VL</a> · <a class="codec" href="https://arxiv.org/abs/2612.24502">TileStream</a> · <a href="https://arxiv.org/abs/2612.11333">StreamAPD</a></dd>
+      <dd>判断该继续观察还是主动回应<br><a class="codec" href="https://arxiv.org/abs/2607.24904">Mage-VL</a> · <a class="codec" href="https://arxiv.org/abs/2612.24502">TileStream</a> · <a href="https://arxiv.org/abs/2612.11333">StreamAPD</a></dd>
     </div>
     <div>
       <dt>跟得上吗？</dt>
-      <dd>复用重叠窗口的计算，检验连续运行时的延迟与内存占用。<br><a class="codec" href="https://arxiv.org/abs/2604.06036">CodecSight</a> · <a href="https://arxiv.org/abs/2603.21493">StreamingEval</a> · <a href="https://arxiv.org/abs/2608.05703">StreamArena</a></dd>
+      <dd>复用重叠计算，实测延迟和积压<br><a class="codec" href="https://arxiv.org/abs/2604.06036">CodecSight</a> · <a href="https://arxiv.org/abs/2603.21493">StreamingEval</a> · <a href="https://arxiv.org/abs/2608.05703">StreamArena</a></dd>
     </div>
   </dl>
 </div>
 
-图中带 **◆** 的工作直接利用视频码流。下面从「看哪里」切入，比较两种按变化分配视觉 Token 的方法。
+我认为目前可以将整个领域划分为五条主要研究路线。
+
+| 研究方向 | 核心问题 | 代表工作 |
+|---|---|---|
+| Efficient Perception | 如何减少持续视觉输入的计算量？ | STC、Mage-VL、TileStream |
+| Streaming Memory | 如何在有限容量下记住无限的视频？ | ReKV、CausalMem、ObjectStream |
+| Proactive Interaction | 模型如何知道什么时候应该主动说话？ | Mage-VL、StreamAPD |
+| Predictive Understanding | 如何识别超出预期的新信息？ | Dreamcatcher |
+| Real-time System & Evaluation | 模型能否真正跟上现实世界的时间？ | CodecSight、StreamingEval、StreamArena |
+
+**我们目前讨论的 Codec 路线，主要属于第一类，但已经逐渐延伸到了第二类和第三类。**
+
+## 二、近期值得关注的整体研究趋势
+
+在讲 Codec 之前，我觉得有四个趋势值得先了解。
+
+### 趋势一：从压缩历史 Token 转向减少 Token 的产生
+
+以前：
+
+```text
+Video → ViT → Visual Tokens → Compression → LLM
+```
+
+现在：
+
+```text
+Video → Selection → Sparse ViT → LLM
+```
+
+因为如果完整执行 ViT 后才删除 Token，视觉编码本身的计算成本并没有消失。
+
+代表工作：
+
+- [STC — CVPR 2026](https://arxiv.org/abs/2512.00891)
+- [Mage-VL — 2026.07](https://arxiv.org/abs/2607.24904)
+- [StreamViT-Prune — 2026.12](https://arxiv.org/abs/2612.05508)
+
+### 趋势二：从保存历史画面转向维护世界状态
+
+以前的记忆是：
+
+```text
+Frame 1 + Frame 2 + Frame 3 + ...
+```
+
+现在开始探索：
+
+```text
+Previous State + New Evidence → Updated State
+```
+
+代表工作：
+
+- [ObjectStream — 2026.07](https://arxiv.org/abs/2607.28312)：以持续存在的物体组织记忆。
+- [StreamReason — 2026.12](https://arxiv.org/abs/2612.26331)：基于世界坐标维护空间记忆。
+- [CausalMem — 2026.06](https://arxiv.org/abs/2606.25658)：维护在线语义基底，判断新信息是否冗余。
+
+### 趋势三：从视觉变化量转向信息新颖性
+
+以前判断：
+
+> 当前帧和上一帧有什么不同？
+
+现在开始判断：
+
+> 当前观测和模型已有的知识、预期有什么不同？
+
+代表工作：
+
+- [Dreamcatcher — 2026.11](https://arxiv.org/abs/2611.31765)：利用 World Model 的预测误差指导视觉记忆。
+- [CausalMem — 2026.06](https://arxiv.org/abs/2606.25658)：利用语义空间中的投影残差判断新增信息。
+
+**这条路线和你刚才提出的 Semantic Codec 非常相关。**
+
+### 趋势四：从在线问答转向主动交互
+
+模型不仅要回答正确，还需要在正确的时间回答。
+
+例如用户说：
+
+> 等锅里的水烧开了告诉我。
+
+模型需要持续观察，保持沉默，直到目标事件发生。
+
+代表工作：
+
+- [Mage-VL — 2026.07](https://arxiv.org/abs/2607.24904)
+- [StreamAPD — 2026.12](https://arxiv.org/abs/2612.11333)
+- [StreamArena — 2026.08](https://arxiv.org/abs/2608.05703)
 
 ## 1. 从抽帧到按变化分配视觉 Token
 
@@ -101,7 +194,7 @@ Wenhao Chai 在 [X 帖子](https://x.com/wenhaocha1/status/2133638322123944185)�
 .stream-map dt { display: flex; align-items: center; flex: 0 0 112px; gap: 8px; font-weight: 600; }
 .stream-map dd { margin: 0; }
 .stream-map a { font-size: 13px; }
-.stream-map .codec::before { content: '◆ '; font-size: 10px; }
+.stream-map a.codec { color: var(--vp-c-green-1); font-weight: 600; }
 @media (max-width: 680px) {
   .stream-map, .stream-map dl > div { display: block; }
   .stream-map strong::after { display: none; }
