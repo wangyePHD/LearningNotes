@@ -32,8 +32,18 @@ const sections = [
     title: '多模态学习',
     overview: '专区概览',
     subgroups: {
-      'streaming-video': '流式视频理解',
-      'lmms-lab': 'LMMs-Lab-Yuwei Niu 论文精读',
+      'streaming-video': {
+        text: '流式视频理解',
+        subgroups: {
+          'streaming-video/reading': {
+            text: '论文精读',
+            overview: 'Overview · 已读论文回顾',
+            subgroups: {
+              'lmms-lab': { text: 'LMMs-Lab · Yuwei Niu', overview: '四项工作路线图' },
+            },
+          },
+        },
+      },
     },
   },
   {

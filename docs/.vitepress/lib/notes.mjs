@@ -184,7 +184,7 @@ export function collectNotes() {
   return notes.sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title, 'zh-CN'))
 }
 
-// 侧边栏三层结构：板块 → 主题分组 → 笔记。
+// 侧边栏：板块 → 可嵌套子专题 → 主题分组 → 笔记。
 // 板块内的笔记按 frontmatter 的 group 归入主题分组，顺序取自 GROUP_ORDER；
 // 没写 group 的笔记直接排在板块概览之后。subgroups 是子专题（各自有索引页），
 // 默认收起，只在当前页落在其中时由 VitePress 自动展开，避免长板块侧边栏过长。
@@ -210,16 +210,22 @@ export function buildSidebar(sections, notes) {
     const groups = [
       { text: sec.title, items: [{ text: sec.overview, link: `/${sec.dir}/` }, ...withGroups(direct, sec.dir)] },
     ]
-    for (const [sub, conf] of Object.entries(sec.subgroups ?? {})) {
-      const text = typeof conf === 'string' ? conf : conf.text
+    // 嵌套只改变导航层级，目录键始终相对板块根目录，保留已有页面地址。
+    const buildSubgroups = entries => Object.entries(entries ?? {}).map(([sub, conf]) => {
+      const { text, overview = '专题概览', subgroups } = typeof conf === 'string' ? { text: conf } : conf
       const dir = `${sec.dir}/${sub}`
       const subNotes = notes.filter(n => n.dir === dir)
-      groups.push({
+      return {
         text,
         collapsed: true,
-        items: [{ text: '专题概览', link: `/${dir}/` }, ...withGroups(subNotes, dir)],
-      })
-    }
+        items: [
+          { text: overview, link: `/${dir}/` },
+          ...buildSubgroups(subgroups),
+          ...withGroups(subNotes, dir),
+        ],
+      }
+    })
+    groups.push(...buildSubgroups(sec.subgroups))
     sidebar[`/${sec.dir}/`] = groups
   }
   return sidebar

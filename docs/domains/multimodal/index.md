@@ -5,7 +5,8 @@
 ## 子专题
 
 - [流式视频理解](./streaming-video/)
-- [LMMs-Lab-Yuwei Niu 论文精读](./lmms-lab/)
+  - [论文精读 · Overview](./streaming-video/reading/)
+    - [LMMs-Lab-Yuwei Niu 论文精读](./lmms-lab/)
 
 ## 核心篇目
 

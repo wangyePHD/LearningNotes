@@ -1,6 +1,6 @@
 # LMMs-Lab-Yuwei Niu 论文精读
 
-[Yuwei Niu 的原帖](https://x.com/purshow04/status/2133642771240214984) · [LMMs-Lab](https://www.lmms-lab.com/)
+[返回流式视频理解 · 论文精读 Overview](../streaming-video/reading/) ｜ [Yuwei Niu 的原帖](https://x.com/purshow04/status/2133642771240214984) · [LMMs-Lab](https://www.lmms-lab.com/)
 
 ## 四项工作的递进关系
 
