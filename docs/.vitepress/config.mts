@@ -33,6 +33,7 @@ const sections = [
     overview: '专区概览',
     subgroups: {
       'streaming-video': '流式视频理解',
+      'lmms-lab': 'LMMs-Lab-Yuwei Niu 论文精读',
     },
   },
   {
