@@ -658,3 +658,225 @@ for step in range(num_steps):
 **一句话理解：训练时少让模型学习无意义的 Padding，推理时别让模型太早决定结束生成。**
 
 这两个方法都没有涉及复杂的网络结构或数学设计，但却直接解决了扩散语言模型在变长文本生成中的实际问题。
+
+### ③ RL Data Curation（强化学习数据筛选） {#rl-data-curation}
+
+📄 [Dream-Coder §4.2，第 4 页](https://arxiv.org/pdf/2509.01142#page=4)
+
+完成 SFT 之后，作者开始进行 RLVR（Reinforcement Learning with Verifiable Rewards）。
+
+这一阶段首先面临的问题是：
+
+**什么样的编程题，才是有价值的 RL 训练数据？**
+
+#### 一、数据来源
+
+作者从三个开源数据集中筛选数据：
+
+| 数据集 | 内容 |
+|---|---|
+| [KodCode-V1](https://huggingface.co/datasets/KodCode/KodCode-V1) | 代码生成任务 |
+| [DeepCoder-Preview-Dataset](https://huggingface.co/datasets/agentica-org/DeepCoder-Preview-Dataset) | 编程与算法推理任务 |
+| [Guru-RL-92K](https://huggingface.co/datasets/LLM360/guru-RL-92k) | 强化学习推理数据 |
+
+经过三轮过滤，最终得到 **17K 条带有单元测试的编程题**。
+
+```text:no-line-numbers
+       KodCode + DeepCoder + Guru-RL
+                      ↓
+             ① Quality Filtering
+                  质量过滤
+                      ↓
+             ② Deduplication
+                  语义去重
+                      ↓
+             ③ Difficulty Calibration
+                  难度校准
+                      ↓
+                17K Prompts
+```
+
+---
+
+#### 二、Quality Filtering：质量过滤
+
+只保留至少包含 **5 个单元测试（Unit Tests）** 的编程题。
+
+例如：
+
+```python
+def add(a, b):
+    return a + b
+```
+
+对应测试：
+
+```python
+assert add(1, 2) == 3
+assert add(0, 0) == 0
+assert add(-1, 1) == 0
+assert add(-2, -3) == -5
+assert add(100, 200) == 300
+```
+
+为什么要这样做？
+
+因为 RL 依赖 Reward 判断模型回答的好坏。
+
+如果测试用例过少，错误的程序也可能碰巧通过测试，从而获得错误的正向奖励。
+
+```python
+# 示例伪代码
+dataset = [
+    sample for sample in dataset
+    if len(sample["unit_tests"]) >= 5
+]
+```
+
+**目的：提高 Reward 的可靠性。**
+
+---
+
+#### 三、Deduplication：语义去重
+
+假设数据集中存在以下三道题：
+
+```text:no-line-numbers
+Q1：实现一个判断质数的函数。
+
+Q2：编写 Python 程序，判断给定整数是否为素数。
+
+Q3：Write a function to check whether a number is prime.
+```
+
+虽然文本不同，但本质上是同一个问题。
+
+作者使用轻量级 Embedding 模型：
+
+**[all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2)**
+
+将每个 Prompt 转换成向量，再根据语义相似度进行去重。
+
+```python
+embeddings = model.encode(prompts)
+
+similarity = cosine_similarity(embeddings)
+
+# 删除语义高度相似的样本
+```
+
+论文没有给出具体的相似度阈值。
+
+**目的：减少重复训练，提高数据多样性。**
+
+---
+
+#### 四、Difficulty Calibration：难度校准 ⭐
+
+这是三个步骤里面最值得关注的。
+
+作者使用 **Qwen2.5-Coder-7B-Instruct** 作为难度评估模型。
+
+针对每一道题生成 8 个候选回答，分别执行单元测试。
+
+```text:no-line-numbers
+                  Prompt
+                     ↓
+        Qwen2.5-Coder-7B-Instruct
+                     ↓
+              采样 8 个回答
+                     ↓
+           分别执行 Unit Tests
+                     ↓
+             判断是否保留
+```
+
+例如：
+
+| 题目 | 8 次采样结果 | 是否保留 |
+|---|---|---|
+| Q1 | ✅✅✅✅✅✅✅✅ | ❌ 删除 |
+| Q2 | ✅✅✅✅✅✅✅❌ | ✅ 保留 |
+| Q3 | ✅✅✅✅❌❌❌❌ | ✅ 保留 |
+| Q4 | ✅❌❌❌❌❌❌❌ | ✅ 保留 |
+| Q5 | ❌❌❌❌❌❌❌❌ | ✅ 保留 |
+
+**作者只明确过滤了 8 次回答全部正确的简单问题。**
+
+简化代码：
+
+```python
+for prompt in dataset:
+
+    responses = model.generate(
+        prompt,
+        num_return_sequences=8
+    )
+
+    rewards = [
+        run_tests(response)
+        for response in responses
+    ]
+
+    if all(r == 1 for r in rewards):
+        continue
+
+    filtered_dataset.append(prompt)
+```
+
+##### 为什么要过滤太简单的题目？
+
+还记得之前学习的 GRPO Advantage 吗？
+
+假设一组回答全部正确：
+
+```text:no-line-numbers
+Reward       [1, 1, 1, 1, 1, 1, 1, 1]
+
+Advantage    [0, 0, 0, 0, 0, 0, 0, 0]
+```
+
+没有组内奖励差异，就无法提供有效的相对策略优化信号。
+
+而如果是：
+
+```text:no-line-numbers
+Reward       [1, 1, 1, 1, 0, 0, 0, 0]
+
+Advantage    [+1,+1,+1,+1,-1,-1,-1,-1]
+```
+
+模型就能够区分哪些回答应该强化，哪些回答应该抑制。
+
+##### 那为什么不把全部错误的题目也过滤掉？
+
+全部错误同样可能产生零 Advantage。
+
+但这里需要注意，**负责筛选数据的是 Qwen2.5-Coder，而真正接受 RL 训练的是 Dream-Coder。**
+
+两个模型的能力和探索空间并不完全相同。
+
+论文没有明确解释保留全部错误样本的原因，因此不能确定这是作者的具体考虑。
+
+---
+
+#### 五、和 DiffuCoder 对比
+
+| | DiffuCoder | Dream-Coder |
+|---|---|---|
+| 原始数据 | AceCoder-87K | 三个开源数据集 |
+| 最终数据量 | 21K | 17K |
+| 单元测试数量过滤 | 未明确报告 | 至少 5 个 |
+| 语义去重 | 未明确报告 | MiniLM |
+| 难度筛选 | 低平均通过率、高方差 | 删除 8/8 全对的题目 |
+
+两者都非常重视 RL 数据的难度，而不只是数据数量。
+
+不过 Dream-Coder 还在**实际 RL 训练过程中**设计了一个机制，继续处理零 Advantage 的无效样本。
+
+这就是下一节要讲的 **Informative Substitution（有效样本替换）**。
+
+它和这里的 Difficulty Calibration 有一个重要区别：
+
+- **Difficulty Calibration**：训练之前，离线筛选数据。
+- **Informative Substitution**：训练过程中，根据当前模型的实际 Rollout 结果调整训练样本。
