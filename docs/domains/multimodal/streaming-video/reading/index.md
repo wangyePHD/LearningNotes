@@ -12,7 +12,7 @@ outline: false
   <div class="root"><small>视觉 Token 预算有限</small><strong>怎样少算重复背景，又不漏掉短暂动作？</strong></div>
   <div class="fork">
     <section class="branch">
-      <a class="paper" href="../#grt"><b>GRT ↗</b><span>推理时跳过没变的块</span></a>
+      <a class="paper" href="../#grt"><b>GRT <small>2025.09 ↗</small></b><span>推理时跳过没变的块</span></a>
       <div class="twigs">
         <div><b>选块</b>同位置比较 SSIM<br>关键帧完整保留，后续帧只编码变化的 RGB 块。</div>
         <div><b>训练</b>不额外训练<br>复用原有权重和空间位置，再合并相似场景的关键帧 Token。</div>
@@ -21,14 +21,14 @@ outline: false
       </div>
     </section>
     <section class="branch">
-      <a class="paper" href="../../lmms-lab/onevision-encoder.html"><b>OneVision-Encoder ↗</b><span>从预训练起就适应稀疏输入</span></a>
+      <a class="paper" href="../../lmms-lab/onevision-encoder.html"><b>OneVision-Encoder <small>2026.02 ↗</small></b><span>从预训练起就适应稀疏输入</span></a>
       <div class="twigs">
         <div><b>选块</b>运动矢量 + 残差<br>哪里在动？运动补偿后哪里仍预测不准？选出的仍是 RGB 块。</div>
         <div><b>训练</b>共享 ViT 混合预训练<br>3D-RoPE 保留时空位置，用聚类伪标签学习语义，再与 LLM 对齐。</div>
         <div><b>证据</b><a href="https://arxiv.org/pdf/2602.08683#page=12">表 4 · 同一编码器</a><br>同为 2,048 个 Patch，Diving48 提升 9.6 个百分点，Kinetics-400 只提升 0.1 个点。</div>
         <div><b>局限</b>表征更好 ≠ 端到端加速<br>省下的空间预算用在了更多时刻。</div>
         <div>
-          <a class="paper" href="../../lmms-lab/llava-onevision-2.html"><strong>LLaVA-OneVision-2 ↗</strong><span>训练好的视觉塔怎么接入 Qwen3-8B？</span></a>
+          <a class="paper" href="../../lmms-lab/llava-onevision-2.html"><strong>LLaVA-OneVision-2 <small>2026.05 ↗</small></strong><span>训练好的视觉塔怎么接入 Qwen3-8B？</span></a>
           <div class="twigs">
             <div><b>做法</b>用 MLP 接到 Qwen。按编码开销分段，选相邻 RGB 块拼成画布，保留原时空位置。</div>
             <div><b>训练</b>前三阶段普通抽帧，最后才对部分长视频引入 Codec。没有 RL。</div>
@@ -41,7 +41,7 @@ outline: false
   </div>
   <div class="bridge"><strong>从选 RGB 块到直接编码变化</strong>GRT 直接删块改变了输入分布。OneVision-Encoder 进一步问：能否让模型从训练时就适应这种输入？<br>两者最终都编码 RGB 块。既然已有运动矢量和残差，P 帧还需要回到 RGB 空间吗？</div>
   <section class="branch delta">
-    <a class="paper" href="./cope-videolm.html"><b>CoPE-VideoLM ↗</b><span>关键帧用 196 个 RGB Token，后续每组变化用 4 个运动 Token + 4 个残差 Token。</span></a>
+    <a class="paper" href="./cope-videolm.html"><b>CoPE-VideoLM <small>2026.02 ↗</small></b><span>关键帧用 196 个 RGB Token，后续每组变化用 4 个运动 Token + 4 个残差 Token。</span></a>
     <div class="fork">
       <div class="branch">
         <strong>第一阶段解决「如何表达变化」</strong>
@@ -66,7 +66,7 @@ outline: false
   <div class="bridge"><strong>从「如何看」到「何时说」</strong>2.0 依赖全视频统计。改成持续观察后，每次判断是否开口，都需要调用完整的 LLM 吗？</div>
   <div class="fork">
     <section class="branch">
-      <a class="paper" href="../../lmms-lab/llava-onevision-2-5.html"><b>LLaVA-OneVision-2.5 ↗</b><span>LLM 自己决定何时说、说什么</span></a>
+      <a class="paper" href="../../lmms-lab/llava-onevision-2-5.html"><b>LLaVA-OneVision-2.5 <small>2026.11 ↗</small></b><span>LLM 自己决定何时说、说什么</span></a>
       <div class="twigs">
         <div><b>在线感知</b>不等整段视频，每秒用一张 I 画布保留全景，一张 P 画布汇集变化。</div>
         <div><b>响应决策</b>预测下一个控制 Token：沉默、回答或解说。</div>
@@ -74,7 +74,7 @@ outline: false
       </div>
     </section>
     <section class="branch">
-      <a class="paper" href="./mage-vl.html"><b>Mage-VL ↗</b><span>Gate 决定何时说，LLM 决定说什么</span></a>
+      <a class="paper" href="./mage-vl.html"><b>Mage-VL <small>2026.07 ↗</small></b><span>Gate 决定何时说，LLM 决定说什么</span></a>
       <div class="twigs">
         <div><b>感知与回答</b>Gate 读累积感知记忆和历史决策；触发后，LLM 看最近 N 段画面和提示词。</div>
         <div><b>训练</b>Stage 5 仅训练 Gate。Caption 起点标 Speak，其余候选时刻标 Silent，用加权交叉熵。</div>
@@ -110,6 +110,7 @@ outline: false
 .branch:nth-child(2) { --ink: var(--vp-c-green-1); }
 .recall-map .paper { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, var(--vp-c-bg)); border: 1px solid var(--line); text-decoration: none; font-size: 16px; }
 .recall-map .paper:is(:hover, :focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.paper small { font-size: 12px; font-weight: 400; white-space: nowrap; color: var(--vp-c-text-2); }
 .paper span { font-size: 13px; color: var(--vp-c-text-1); }
 .twigs > div { position: relative; margin-left: 12px; padding: 15px 0 0 22px; color: var(--vp-c-text-2); }
 .twigs > div::before { left: 0; top: 0; bottom: 0; border-left: 2px solid var(--line); }
