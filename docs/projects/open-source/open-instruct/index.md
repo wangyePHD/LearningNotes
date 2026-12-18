@@ -14,7 +14,7 @@
 
 | 课次 | 带着问题读 | 入口 |
 | --- | --- | --- |
-| 01 · 后训练全流程 | Base Model 如何变成对话模型和推理模型？哪些阶段可以跳过？ | [TÜLU 3 配方](https://github.com/allenai/open-instruct/blob/3aa5cf96060c54662434795138b8224d12b4c50e/docs/tulu3.md) · [OLMo 3 路线对照](https://github.com/allenai/open-instruct/blob/3aa5cf96060c54662434795138b8224d12b4c50e/scripts/train/olmo3/README.md) |
+| 01 · 后训练全流程 | [1.1 为什么需要后训练？](./01-01-pretraining-to-post-training.md) 模型更常答对，是否意味着它能解更多题？ | [TÜLU 3 配方](https://github.com/allenai/open-instruct/blob/3aa5cf96060c54662434795138b8224d12b4c50e/docs/tulu3.md) · [OLMo 3 路线对照](https://github.com/allenai/open-instruct/blob/3aa5cf96060c54662434795138b8224d12b4c50e/scripts/train/olmo3/README.md) |
 | 02 · 仓库架构 | 从启动脚本到训练入口，哪些参数给集群调度，哪些给训练程序？ | [scripts/train](https://github.com/allenai/open-instruct/tree/3aa5cf96060c54662434795138b8224d12b4c50e/scripts/train) · [mason.py](https://github.com/allenai/open-instruct/blob/3aa5cf96060c54662434795138b8224d12b4c50e/mason.py) |
 | 03 · 模型评测 | 如何建立 Base 基线，比较每个阶段的能力变化？ | [评测说明](https://github.com/allenai/open-instruct/blob/3aa5cf96060c54662434795138b8224d12b4c50e/README.md) · [OLMES](https://github.com/allenai/olmes) |
 

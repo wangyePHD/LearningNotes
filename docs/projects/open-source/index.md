@@ -4,7 +4,7 @@
 
 **学习目标：** 通过 [allenai/open-instruct](https://github.com/allenai/open-instruct) 掌握 LLM 的后训练技巧和流程。实验平台：8 × H800。
 
-[从第 01 课开始 →](./open-instruct/#overview)　·　[RLHF Book 精读](/domains/llm/rlhf-book/)　·　[Cornell 后训练讲义](/domains/llm/nathan-lambert-cornell-post-training)
+[从第 01 课开始 →](./open-instruct/01-01-pretraining-to-post-training.md)　·　[RLHF Book 精读](/domains/llm/rlhf-book/)　·　[Cornell 后训练讲义](/domains/llm/nathan-lambert-cornell-post-training)
 
 | 课程 | 专题 | 研究问题 |
 | --- | --- | --- |
