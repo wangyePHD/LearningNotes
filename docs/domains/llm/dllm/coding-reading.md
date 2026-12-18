@@ -12,7 +12,7 @@ next:
 
 # 00. Coding dLLM · Paper List
 
-[← dLLM 专区](./) · [按主题查阅](./coding-00-map.md) · [通用综述](./survey.md)
+[← dLLM 专区](./) · [论文精读 Overview · 脑图](./reading/) · [按主题查阅](./coding-00-map.md) · [通用综述](./survey.md)
 
 **第一篇：[DiffuCoder 笔记入口](./diffucoder.md) · [直接打开 PDF](https://arxiv.org/pdf/2506.20639)**
 

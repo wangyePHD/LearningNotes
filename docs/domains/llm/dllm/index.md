@@ -1,6 +1,6 @@
 # 扩散语言模型（dLLM）专区
 
-[← 语言模型与推理](/domains/llm/) · [全局科研地图](/research-map/)
+[← 语言模型与推理](/domains/llm/) · [全局科研地图](/research-map/) · [论文精读 Overview · 脑图](./reading/)
 
 **Coding dLLM**　[逐篇阅读 · 6 篇必读 + 4 篇选读](./coding-reading.md) · [第一篇：DiffuCoder](./diffucoder.md) · [按主题查阅](./coding-00-map.md)
 
