@@ -1,42 +1,78 @@
+---
+outline: false
+---
+
 # 流式视频理解 · 论文精读 Overview
 
 [返回专题概览](../) ｜ [LMMs-Lab · 四项工作路线图](../../lmms-lab/)
 
 <!-- 每次用户确认读完并要求归档时，同步更新本页：把新工作接到它回应的问题上，保留方法、与已读工作的区别、关键证据和适用边界。只收已读，不提前列待读论文。 -->
 
-## 一眼回忆：同样是少看一些块，区别在哪？
-
-**[GRT](../#grt) 让已有模型少算重复内容；[OneVision-Encoder](../../lmms-lab/onevision-encoder) 从预训练起就教模型读稀疏输入，把省下的预算用在更多时刻。**
-
-<div class="paper-flow">
-  <div><strong>共同问题</strong>　抽帧容易漏掉短暂动作，逐帧编码又反复处理背景。</div>
-  <p>↓　能否保留时间采样，只跳过没变的区域？</p>
-  <div><strong>01　GRT</strong><br>完整关键帧 → 同位置比较 SSIM → 只编码变化块 → 合并相似场景的关键帧 Token</div>
-  <p>↓　直接删块改变了输入分布，能否让模型从训练时就适应？</p>
-  <div><strong>02　OneVision-Encoder</strong><br>读取 HEVC 运动矢量和残差 → 挑选 RGB 块 → 用 3D-RoPE 保留时空位置 → 混合稀疏与完整输入预训练</div>
+<div class="recall-map" role="group" aria-label="流式视频理解已读论文脑图">
+  <div class="root"><small>视觉 Token 预算有限</small><strong>怎样少算重复背景，又不漏掉短暂动作？</strong></div>
+  <div class="fork">
+    <section class="branch">
+      <a class="paper" href="../#grt"><b>GRT ↗</b><span>推理时跳过没变的块</span></a>
+      <div class="twigs">
+        <div><b>选块</b>同位置比较 SSIM<br>关键帧完整保留，后续帧只编码变化的 RGB 块。</div>
+        <div><b>训练</b>不额外训练<br>复用原有权重和空间位置，再合并相似场景的关键帧 Token。</div>
+        <div><b>证据</b><a href="https://arxiv.org/pdf/2509.14199#page=9">表 3 · 门控消融</a><br>只开门控，准确率 11.52% → 14.51%；再合并场景，回落到 12.62%。</div>
+        <div><b>局限</b>保留位置 ≠ 语义无损<br>删掉背景后，剩余块能看到的上下文也变了。</div>
+      </div>
+    </section>
+    <section class="branch">
+      <a class="paper" href="../../lmms-lab/onevision-encoder.html"><b>OneVision-Encoder ↗</b><span>从预训练起就适应稀疏输入</span></a>
+      <div class="twigs">
+        <div><b>选块</b>运动矢量 + 残差<br>哪里在动？运动补偿后哪里仍预测不准？选出的仍是 RGB 块。</div>
+        <div><b>训练</b>共享 ViT 混合预训练<br>3D-RoPE 保留时空位置，用聚类伪标签学习语义，再与 LLM 对齐。</div>
+        <div><b>证据</b><a href="https://arxiv.org/pdf/2602.08683#page=12">表 4 · 同一编码器</a><br>同为 2,048 个 Patch，Diving48 提升 9.6 个百分点，Kinetics-400 只提升 0.1 个点。</div>
+        <div><b>局限</b>表征更好 ≠ 端到端加速<br>省下的空间预算用在了更多时刻。</div>
+      </div>
+    </section>
+  </div>
+  <div class="bridge"><strong>两篇怎样接起来？</strong>GRT 直接删块改变了输入分布。OneVision-Encoder 进一步问：能否让模型从训练时就适应这种输入？</div>
+  <div class="fork questions">
+    <section class="branch">
+      <a class="paper" href="../rl-post-training.html#codec-opsd"><b>变化大就值得看吗？ ↗</b><span>树叶晃动可能比交通灯变色更显眼，但对任务未必更重要。</span></a>
+    </section>
+    <section class="branch">
+      <a class="paper" href="../#研究方向脑图"><b>没有未来帧，预算怎么分？ ↗</b><span>整段视频可以全局排 Top-K；直播时，模型不知道最重要的动作何时出现。</span></a>
+    </section>
+  </div>
 </div>
 
-## 横向对照：选什么、怎么训、证据是什么？
-
-| 快速回忆 | [GRT · 笔记](../#grt) | [OneVision-Encoder · 精读](../../lmms-lab/onevision-encoder) |
-|---|---|---|
-| 怎么判断值得看？ | 同位置的块与上一帧不够相似，就留下 | 既看哪里在动，也看运动补偿后哪里仍预测不准 |
-| 最终送进 ViT 的是什么？ | 关键帧与变化区域的 RGB 块 | 也是 RGB 块。运动矢量和残差只负责选块 |
-| 怎么适应稀疏输入？ | 复用预训练权重和原空间位置，不额外训练 | 共享 ViT 混合训练，用聚类伪标签学习语义，再与 LLM 对齐 |
-| 哪个实验最值得记？ | [表 3](https://arxiv.org/pdf/2509.14199#page=9)：只开门控，准确率 11.52% → 14.51%；再合并场景，回落到 12.62% | [表 4](https://arxiv.org/pdf/2602.08683#page=12)：同一编码器、同样 2,048 个 Patch，Diving48 提升 9.6 个百分点，Kinetics-400 只提升 0.1 个点 |
-| 不能推出什么？ | 保留原位置不代表删块后语义无损 | 固定预算下表征更好，不等于端到端加速 |
-
-## 用一个例子串起来：跳水视频
-
+::: details 用跳水视频回忆：同样 2,048 个 Token，8 帧和 64 帧差在哪？
 要分辨空中翻转动作，**8 帧 × 256 块**和**64 帧 × 平均 32 块**都是 2,048 个 Token。前者看清少数时刻的整个泳池，后者把更多预算留给身体姿态的连续变化。这里的 32 是全片平均值，不是每帧固定配额。
-
-## 还没解决的问题
-
-- **变化大就值得看吗？** 树叶晃动可能比交通灯变色更显眼，但对任务未必更重要。→ [Semantic Codec 与 RL 后训练](../rl-post-training#codec-opsd)
-- **没有未来帧，预算怎么分？** 整段视频可以把候选块放在一起排 Top-K；直播时，模型不知道最重要的动作何时出现。→ [流式视频理解研究脑图](../#研究方向脑图)
+:::
 
 <style scoped>
-.paper-flow > div { border-left: 3px solid var(--vp-c-brand-1); padding: 12px 16px; background: var(--vp-c-bg-soft); border-radius: 0 8px 8px 0; line-height: 1.7; }
-.paper-flow > p { margin: 8px 0; padding-left: 16px; color: var(--vp-c-text-2); font-size: 14px; }
-.paper-flow strong { color: var(--vp-c-brand-1); }
+.recall-map { container-type: inline-size; margin: 28px 0; font-size: 14px; line-height: 1.6; --ink: var(--vp-c-brand-1); --wire: color-mix(in srgb, var(--ink) 52%, var(--vp-c-divider)); }
+.root, .paper, .bridge { display: grid; gap: 3px; text-align: center; border-radius: 12px; padding: 12px; }
+.root { width: fit-content; margin: auto; padding-inline: 20px; color: var(--vp-c-white); background: var(--vp-c-brand-3); font-size: 16px; }
+.root small { font-size: 12px; opacity: .9; }
+.fork { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); position: relative; padding-top: 36px; }
+.fork::before, .fork::after, .branch::before, .twigs > div::before, .twigs > div::after { content: ''; position: absolute; pointer-events: none; }
+.fork::before { left: 50%; top: 0; height: 18px; border-left: 2px solid var(--wire); }
+.fork::after { left: 25%; right: 25%; top: 17px; height: 18px; border: 2px solid var(--wire); border-bottom: 0; border-radius: 14px 14px 0 0; }
+.branch { margin: 0 3%; position: relative; --line: color-mix(in srgb, var(--ink) 54%, var(--vp-c-divider)); }
+.branch:nth-child(2) { --ink: var(--vp-c-green-1); }
+.recall-map .paper { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, var(--vp-c-bg)); border: 1px solid var(--line); text-decoration: none; font-size: 16px; }
+.recall-map .paper:is(:hover, :focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.paper span { font-size: 13px; color: var(--vp-c-text-1); }
+.twigs > div { position: relative; margin-left: 12px; padding: 15px 0 0 22px; color: var(--vp-c-text-2); }
+.twigs > div::before { left: 0; top: 0; bottom: 0; border-left: 2px solid var(--line); }
+.twigs > div:last-child::before { bottom: auto; height: 17px; }
+.twigs > div::after { top: 16px; left: 0; height: 10px; width: 15px; border: solid var(--line); border-width: 0 0 2px 2px; border-bottom-left-radius: 10px; }
+.twigs b, .twigs a { color: var(--ink); }
+.twigs b { margin-right: 9px; }
+.bridge { margin: 24px auto 0; max-width: 490px; background: var(--vp-c-bg-soft); }
+.questions .paper { font-size: 14px; height: 100%; }
+@container (max-width: 540px) {
+  .fork { display: block; padding: 0 0 0 20px; }
+  .fork::before, .fork::after { display: none; }
+  .branch { margin: 0; padding-top: 20px; }
+  .branch::before { top: 0; left: -14px; height: 48px; width: 14px; border: solid var(--line); border-width: 0 0 2px 2px; border-bottom-left-radius: 12px; }
+  .branch:not(:last-child)::after { content: ''; position: absolute; top: 0; bottom: 0; left: -14px; border-left: 2px solid var(--line); }
+  .root { width: 100%; }
+}
 </style>
