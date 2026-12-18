@@ -2,6 +2,38 @@
 
 [返回多模态学习专区](../)
 
+## 研究概览与脑图
+
+流式视频理解的难点是：**视频还在继续，模型只能根据已经看到的内容，决定下一刻该看什么、记什么、什么时候开口。** 早期工作主要压缩历史画面，让模型在有限的上下文中回答问题。近期研究把一部分决策提前到视觉编码之前：用视频码流里的运动和残差信息，决定哪些区域值得细看。记忆研究则开始区分「画面变了」和「出现了预料之外的新信息」。当模型还要主动提醒用户时，除了答得对，还要看它能否及时响应、长时间运行而不积压。
+
+<div class="stream-map" role="group" aria-label="流式视频理解的五个研究问题">
+  <strong>流式视频理解</strong>
+  <dl>
+    <div>
+      <dt>何时看？</dt>
+      <dd>根据新增信息量调整采样频率。<br><a class="codec" href="https://arxiv.org/abs/2612.05248">CoTAC</a></dd>
+    </div>
+    <div>
+      <dt>看哪里？</dt>
+      <dd>挑选变化区域，或让不同区域保留不同粒度的细节。<br><a class="codec" href="https://arxiv.org/abs/2607.24904">Mage-VL</a> · <a class="codec" href="https://arxiv.org/abs/2612.24502">TileStream</a> · <a href="https://arxiv.org/abs/2612.05508">StreamViT-Prune</a></dd>
+    </div>
+    <div>
+      <dt>记什么？</dt>
+      <dd>在有限记忆里，优先留下历史信息难以解释的新证据。<br><a class="codec" href="https://arxiv.org/abs/2612.05248">CoTAC</a> · <a href="https://arxiv.org/abs/2606.25658">CausalMem</a> · <a href="https://arxiv.org/abs/2611.31765">Dreamcatcher</a></dd>
+    </div>
+    <div>
+      <dt>何时说？</dt>
+      <dd>判断是继续观察，还是主动提醒用户。<br><a class="codec" href="https://arxiv.org/abs/2607.24904">Mage-VL</a> · <a class="codec" href="https://arxiv.org/abs/2612.24502">TileStream</a> · <a href="https://arxiv.org/abs/2612.11333">StreamAPD</a></dd>
+    </div>
+    <div>
+      <dt>跟得上吗？</dt>
+      <dd>复用重叠窗口的计算，检验连续运行时的延迟与内存占用。<br><a class="codec" href="https://arxiv.org/abs/2604.06036">CodecSight</a> · <a href="https://arxiv.org/abs/2603.21493">StreamingEval</a> · <a href="https://arxiv.org/abs/2608.05703">StreamArena</a></dd>
+    </div>
+  </dl>
+</div>
+
+图中带 **◆** 的工作直接利用视频码流。下面从「看哪里」切入，比较两种按变化分配视觉 Token 的方法。
+
 ## 1. 从抽帧到按变化分配视觉 Token
 
 Wenhao Chai 在 [X 帖子](https://x.com/wenhaocha1/status/2133638322123944185)中推测，GPT-6.3 Astra 的视频理解可能借鉴了视频编解码器（Codec）的思路：**先完整编码一帧，后续帧主要为发生明显变化的区域分配新的视觉 Token。** 他在帖子里提到自己参与的 [GRT](#grt)，并推荐了相关工作 [OneVision-Encoder](#onevision-encoder)。
@@ -55,3 +87,27 @@ Wenhao Chai 在 [X 帖子](https://x.com/wenhaocha1/status/2133638322123944185)�
 3. **共享编码器。** 选块后的密集视频、分段抽取的完整帧和单张图片共用一个 Transformer，通过与类别中心做对比学习，同时学习动作和物体类别。
 
 <NoteList folder="domains/multimodal/streaming-video" />
+
+<style scoped>
+.stream-map { display: flex; align-items: center; margin: 1.5rem 0; font-size: 14px; line-height: 1.6; }
+.stream-map strong { display: flex; align-items: center; color: var(--vp-c-brand-1); }
+.stream-map strong::after, .stream-map dt::before { content: ''; width: 18px; border-top: 1px solid var(--vp-c-divider); }
+.stream-map strong::after { margin-left: 8px; }
+.stream-map dl { flex: 1; min-width: 0; margin: 0; }
+.stream-map dl > div { position: relative; display: flex; align-items: center; padding: 10px 0; }
+.stream-map dl > div::before { content: ''; position: absolute; inset: 0 auto 0 0; border-left: 1px solid var(--vp-c-divider); }
+.stream-map dl > div:first-child::before { top: 50%; }
+.stream-map dl > div:last-child::before { bottom: 50%; }
+.stream-map dt { display: flex; align-items: center; flex: 0 0 112px; gap: 8px; font-weight: 600; }
+.stream-map dd { margin: 0; }
+.stream-map a { font-size: 13px; }
+.stream-map .codec::before { content: '◆ '; font-size: 10px; }
+@media (max-width: 680px) {
+  .stream-map, .stream-map dl > div { display: block; }
+  .stream-map strong::after { display: none; }
+  .stream-map dl { margin-left: 6px; }
+  .stream-map dl > div:first-child::before { top: 0; }
+  .stream-map dl > div:last-child::before { bottom: auto; height: 22px; }
+  .stream-map dd { margin-left: 26px; }
+}
+</style>
