@@ -30,7 +30,30 @@ outline: false
       </div>
     </section>
   </div>
-  <div class="bridge"><strong>两篇怎样接起来？</strong>GRT 直接删块改变了输入分布。OneVision-Encoder 进一步问：能否让模型从训练时就适应这种输入？</div>
+  <div class="bridge"><strong>从选 RGB 块到直接编码变化</strong>GRT 直接删块改变了输入分布。OneVision-Encoder 进一步问：能否让模型从训练时就适应这种输入？<br>两者最终都编码 RGB 块。既然已有运动矢量和残差，P 帧还需要回到 RGB 空间吗？</div>
+  <section class="branch delta">
+    <a class="paper" href="./cope-videolm.html"><b>CoPE-VideoLM ↗</b><span>关键帧用 196 个 RGB Token，后续每组变化用 4 个运动 Token + 4 个残差 Token。</span></a>
+    <div class="fork">
+      <div class="branch">
+        <strong>第一阶段解决「如何表达变化」</strong>
+        <div class="twigs">
+          <div><b>训练</b>冻结 SigLIP。用上一帧特征和 8 个 Δ-Token 预测当前帧特征，逐块计算 MSE。</div>
+          <div><b>证据</b><a href="https://arxiv.org/pdf/2602.13191#page=18">表 H.2</a><br>先预训练再联合微调，PerceptionTest 从 63.45 升至 67.33。</div>
+        </div>
+      </div>
+      <div class="branch">
+        <strong>第二阶段解决「如何理解变化」</strong>
+        <div class="twigs">
+          <div><b>训练</b>丢弃两个辅助 Transformer。RGB 与 Δ-Token 交错输入，联合微调 Δ-Encoder 和 LLM。</div>
+          <div><b>证据</b><a href="https://arxiv.org/pdf/2602.13191#page=18">表 H.3</a><br>推理时将 Δ-Token 置零，PerceptionTest 从 67.33 降至 64.41。</div>
+        </div>
+      </div>
+    </div>
+    <div class="twigs">
+      <div><b>效率</b>OneVision-Encoder 在同预算下看更多时刻；CoPE 在同采样率下减少 Token。<a href="https://arxiv.org/pdf/2602.13191#page=12">图 4</a> 最紧凑配置首 Token 延迟 2.39s → 0.33s。</div>
+      <div><b>局限</b>融合窗口和每组 8 个 Token 都固定。短促动作会不会被融合掉？</div>
+    </div>
+  </section>
   <div class="fork questions">
     <section class="branch">
       <a class="paper" href="../rl-post-training.html#codec-opsd"><b>变化大就值得看吗？ ↗</b><span>树叶晃动可能比交通灯变色更显眼，但对任务未必更重要。</span></a>
@@ -66,13 +89,16 @@ outline: false
 .twigs b, .twigs a { color: var(--ink); }
 .twigs b { margin-right: 9px; }
 .bridge { margin: 24px auto 0; max-width: 490px; background: var(--vp-c-bg-soft); }
+.delta { margin: 0; padding-top: 24px; --ink: var(--vp-c-purple-1); }
+.delta::before { left: 50%; top: 0; height: 24px; border-left: 2px solid var(--wire); }
+.delta .branch strong { display: block; text-align: center; color: var(--ink); }
 .questions .paper { font-size: 14px; height: 100%; }
 @container (max-width: 540px) {
   .fork { display: block; padding: 0 0 0 20px; }
   .fork::before, .fork::after { display: none; }
   .branch { margin: 0; padding-top: 20px; }
-  .branch::before { top: 0; left: -14px; height: 48px; width: 14px; border: solid var(--line); border-width: 0 0 2px 2px; border-bottom-left-radius: 12px; }
-  .branch:not(:last-child)::after { content: ''; position: absolute; top: 0; bottom: 0; left: -14px; border-left: 2px solid var(--line); }
+  .fork > .branch::before { top: 0; left: -14px; height: 48px; width: 14px; border: solid var(--line); border-width: 0 0 2px 2px; border-bottom-left-radius: 12px; }
+  .fork > .branch:not(:last-child)::after { content: ''; position: absolute; top: 0; bottom: 0; left: -14px; border-left: 2px solid var(--line); }
   .root { width: 100%; }
 }
 </style>
