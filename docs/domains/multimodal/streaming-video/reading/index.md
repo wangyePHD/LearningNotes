@@ -36,6 +36,14 @@ outline: false
             <div><b>个人判断</b>贡献偏工程整合，复杂度主要在视觉前端。仍依赖全视频统计，不能直接在线分配预算。</div>
           </div>
         </div>
+        <div>
+          <a class="paper" href="../../lmms-lab/llava-onevision-2-5.html"><strong>LLaVA-OneVision-2.5 ↗</strong><span>从「如何看」到「何时说」</span></a>
+          <div class="twigs">
+            <div><b>在线感知</b>不等整段视频，每秒用一张 I 画布保留全景，一张 P 画布汇集变化。</div>
+            <div><b>响应决策</b>预测下一个控制 Token：沉默、回答或解说。</div>
+            <div><b>并行交互</b>回答时继续观察，回答完成后写回记忆。</div>
+          </div>
+        </div>
       </div>
     </section>
   </div>
