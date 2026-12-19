@@ -158,7 +158,7 @@ summary: '我们能否不仅学习什么值得记住，还能学习什么值得�
 
 ### 4. SVMemAgent ⭐⭐⭐⭐⭐
 
-**2026.09｜[A Streaming Video Memory Agent for Query-Agnostic Online Frame Selection](https://arxiv.org/abs/2609.18540)**
+**2026.09｜[A Streaming Video Memory Agent for Query-Agnostic Online Frame Selection](https://arxiv.org/abs/2609.18540)** ｜ [速读笔记：Policy 与 Rollout 示例](./reading/svmemagent)
 
 这篇我觉得特别有意思，因为它的实验现象与你刚刚提出的 Semantic Codec 有直接联系。
 

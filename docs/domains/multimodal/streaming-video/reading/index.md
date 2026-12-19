@@ -188,6 +188,26 @@ import StreamingPaperTimeline from '../../../../.vitepress/components/StreamingP
     </div>
     <div class="twigs"><div><b>证据</b>表 3 的 10% 保留设置下，相比 STC，流式平均分 52.6 → 56.6，四帧 ViT 延迟 29.8 → 28.0 ms，但 GFLOPs 更高。</div></div>
   </section>
+  <div class="bridge"><strong>第五阶段 · 能不能让模型自己学习记忆策略？</strong>用户还没提问时，怎么知道哪一帧值得留？</div>
+  <section class="branch delta">
+    <a class="paper" href="./svmemagent.html"><b>SVMemAgent <small>2026.09 ↗</small></b><span>选帧时看不到问题，训练时用问答反馈学习记住什么。</span></a>
+    <div class="fork">
+      <div class="branch">
+        <strong>一次决策 · 留不留，替换谁？</strong>
+        <div class="twigs">
+          <div><b>Policy</b>196M 帧选择器，语义分支看内容，时间分支看时间覆盖。</div>
+          <div><b>Action</b>先决定是否丢弃新帧；若保留，再选一个历史槽位替换。</div>
+        </div>
+      </div>
+      <div class="branch">
+        <strong>一次 Rollout · 走完一条记忆更新轨迹</strong>
+        <div class="twigs">
+          <div><b>Reward</b>谁还记得放钥匙的那一帧？冻结 VLM 根据最终记忆和问题，给正确答案算平均对数概率。</div>
+          <div><b>证据</b>表 4 中，在启发式冷启动基础上加 GRPO，两种下游模型综合平均分均提高 0.8 个点。</div>
+        </div>
+      </div>
+    </div>
+  </section>
   <div class="fork questions">
     <section class="branch">
       <a class="paper" href="../rl-post-training.html#codec-opsd"><b>变化大就值得看吗？ ↗</b><span>树叶晃动可能比交通灯变色更显眼，但对任务未必更重要。</span></a>
