@@ -42,7 +42,7 @@ const papers: Paper[] = [
   { name: 'LLaVA-OV-2.5', month: '2026.11', path: 'lmms-lab/llava-onevision-2-5.html', steps: {
     sampling: '每秒局部窗口', patches: 'I / P 画布', memory: '问答记忆回写', response: 'LLM 预测控制词',
   } },
-  { name: 'CoTAC', month: '2026.12', path: 'streaming-video/reading/cotac.html', reading: true, steps: {
+  { name: 'CoTAC', month: '2026.12', path: 'streaming-video/reading/cotac.html', steps: {
     sampling: '按比特开销采样', pruning: '三类 Token 分选', memory: '分类压缩 KV',
   } },
   { name: 'TileStream', month: '2026.12', path: 'lmms-lab/tilestream.html', steps: {
@@ -58,7 +58,7 @@ const active = ref('')
   <div class="pipeline">
     <div class="guide">
       <span>横向看处理环节 →　纵向看发布年月 ↑</span>
-      <span>虚线为在读 · 点击节点查看笔记</span>
+      <span><template v-if="papers.some(p => p.reading)">虚线为在读 · </template>点击节点查看笔记</span>
     </div>
     <div class="hint">左右滑动查看完整链路 →</div>
     <div class="scroll" tabindex="0" role="region" aria-label="流式视频理解各环节的论文时间轴，按发布月份从下向上排列">

@@ -137,6 +137,26 @@ import StreamingPaperTimeline from '../../../../.vitepress/components/StreamingP
     </div>
     <div class="twigs"><div><b>后续思考</b>能否用强化学习来选择 Token、做剪枝，而不只依赖手工距离规则？</div></div>
   </section>
+  <div class="bridge"><strong>从单帧计算到长期记忆</strong>STC 研究一帧怎样少算、少传。CoTAC 再往前问「要不要采这帧」，往后问「已经传进来的内容怎么存」。</div>
+  <section class="branch delta">
+    <a class="paper" href="./cotac.html"><b>CoTAC <small>2026.12 ↗</small></b><span>动态地采样，分类地筛选，有区别地记忆。</span></a>
+    <div class="fork">
+      <div class="branch">
+        <strong>输入端 · 每秒流入多少？</strong>
+        <div class="twigs">
+          <div><b>选帧</b>Bit Pool 判断是否值得看，Token 余额决定能否采样。I 帧始终保留。</div>
+          <div><b>剪枝</b>ViT 后分类筛选：老师的手在动，公式静止但重要，空白墙壁只留代表。</div>
+        </div>
+      </div>
+      <div class="branch">
+        <strong>记忆端 · 历史能存多少？</strong>
+        <div class="twigs">
+          <div><b>静态</b>同一位置的重复内容去重。</div>
+          <div><b>动态</b>压缩动作序列，尽量保留起止和关键变化。实验中视觉 KV 预算为 6,000 个 Token。</div>
+        </div>
+      </div>
+    </div>
+  </section>
   <div class="fork questions">
     <section class="branch">
       <a class="paper" href="../rl-post-training.html#codec-opsd"><b>变化大就值得看吗？ ↗</b><span>树叶晃动可能比交通灯变色更显眼，但对任务未必更重要。</span></a>

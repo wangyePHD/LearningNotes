@@ -1,7 +1,7 @@
 ---
 type: paper
 tags: ['Multimodal', 'Efficiency']
-status: reading
+status: done
 summary: '能否将 Codec 提供的先验信息，作为整个流式视频理解系统统一的决策依据？'
 related: ['/domains/multimodal/streaming-video/reading/stc', '/domains/multimodal/lmms-lab/llava-onevision-2']
 ---
@@ -10,7 +10,9 @@ related: ['/domains/multimodal/streaming-video/reading/stc', '/domains/multimoda
 
 **Codec-Prior-Guided Token Triage and Compression for Streaming Video Understanding**
 
-2026.12.03 ｜ 哈尔滨工业大学 ｜ [论文](https://arxiv.org/abs/2612.05248) ｜ [GitHub](https://github.com/Yinghao-Pro/CoTAC) ｜ [返回流式视频理解](../)
+2026.12.03 ｜ 哈尔滨工业大学 ｜ [论文](https://arxiv.org/abs/2612.05248) ｜ [GitHub](https://github.com/Yinghao-Pro/CoTAC) ｜ [返回流式视频理解](../) ｜ [全链路时间轴](./#pipeline)
+
+> **一句话总结：动态地采样，分类地筛选，有区别地记忆。**
 
 ## 1. Motivation：为什么要做这篇工作？
 
@@ -227,3 +229,41 @@ t4：老师放下粉笔
 这就是这篇论文的核心动机。
 
 而且它与你昨天提出的 Idea 非常契合：作者通过人工规则联合控制多个决策环节，而你想进一步研究的是，能否让模型自己学习这些决策。
+
+## 2. Method：CoTAC 在整个系统中的位置
+
+![原文 Figure 2：比特触发的非均匀采样、Token 分类筛选和分类型 KV Cache 压缩](/cotac-fig2.png)
+
+*原文 Figure 2。CoTAC 不需要额外训练，不依赖未来帧，也不改变 LLM 的回答机制。*
+
+| 介入位置 | 做了什么 | 节省什么 |
+|---|---|---|
+| ViT 之前 | 自适应帧采样 | ViT Encoding 计算量 |
+| ViT 之后、LLM Prefill 之前 | 分类筛选视觉 Token | LLM Prefill 计算量 |
+| KV Cache 内部 | 分类压缩历史信息 | 历史显存占用 |
+
+### ① 什么时候看？
+
+I 帧作为完整的场景参考，始终保留。对 P 帧，累积的编码比特数达到阈值，或当前帧的编码开销突然升高，就发起采样请求。只有 Token 余额足够时才批准。静态场景少采样，动态场景多采样，长期预算仍然受控。
+
+**Bit Pool 决定有没有必要看，Token Budget 决定有没有资源看。** 与 LLaVA-OneVision-2 不同，CoTAC 用已经看到的帧更新统计量，不需要先看完整段视频。
+
+### ② 看什么？
+
+用运动矢量和纹理把画面分成三类。回到黑板前讲课的例子：老师的手是动态区域，黑板上的公式是静态细节，空白墙壁是背景。背景保留少量代表，剩余名额分给动态区域和静态细节，在各自类别内筛选重要 Token。
+
+**选帧和选 Token 是两件事。** 按附录 Algorithm 1，区域可以提前分类，但被采样的 P 帧仍要经过 ViT，再对编码后的 Token 做最终筛选。这里节省的是 LLM Prefill，不是跳过这些块的 ViT 计算。
+
+### ③ 记住什么？
+
+- **静态记忆**：按空间位置比较历史特征，重复出现的同一条公式不需要每帧都存。
+- **动态记忆**：把每帧的动态 Token 组织成动作序列，优先删除冗余的中间状态，尽量保留动作的起止和关键变化。
+
+输入端限制的是**每秒流入多少 Token**，记忆端限制的是**历史总共能存多少 Token**。论文实验将视觉 KV Cache 预算设为 6,000 个 Token。
+
+## 3. 和 STC 的区别
+
+- **[STC](./stc)**：一帧已经决定要看了，如何减少这一帧的计算量？
+- **CoTAC**：这一帧有没有必要看？看完之后哪些信息值得传递？传递之后哪些信息值得长期保存？
+
+**后续思考**：CoTAC 已经尝试联合优化采样、Token 筛选和记忆管理，但这些决策仍然依赖人工规则。能否通过 RL 学习这些决策？
