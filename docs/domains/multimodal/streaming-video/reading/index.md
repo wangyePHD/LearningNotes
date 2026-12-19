@@ -1,12 +1,24 @@
 ---
 outline: false
+aside: false
+pageClass: streaming-overview
 ---
+
+<script setup>
+import StreamingPaperTimeline from '../../../../.vitepress/components/StreamingPaperTimeline.vue'
+</script>
 
 # 流式视频理解 · 论文精读 Overview
 
 [返回专题概览](../) ｜ [LMMs-Lab · 四项工作路线图](../../lmms-lab/)
 
 <!-- 每次用户确认读完并要求归档时，同步更新本页：把新工作接到它回应的问题上，保留方法、与已读工作的区别、关键证据和适用边界。只收已读，不提前列待读论文。 -->
+
+## 流式视频理解 · 全链路时间轴 {#pipeline}
+
+<StreamingPaperTimeline />
+
+## 已读论文 · 方法脑图 {#mindmap}
 
 <div class="recall-map" role="group" aria-label="流式视频理解已读论文脑图">
   <div class="root"><small>视觉 Token 预算有限</small><strong>怎样少算重复背景，又不漏掉短暂动作？</strong></div>
@@ -140,6 +152,7 @@ outline: false
 :::
 
 <style scoped>
+:global(.streaming-overview .VPDoc .content-container) { --measure: 1080px; }
 .recall-map { container-type: inline-size; margin: 28px 0; font-size: 14px; line-height: 1.6; --ink: var(--vp-c-brand-1); --wire: color-mix(in srgb, var(--ink) 52%, var(--vp-c-divider)); }
 .root, .paper, .bridge { display: grid; gap: 3px; text-align: center; border-radius: 12px; padding: 12px; }
 .root { width: fit-content; margin: auto; padding-inline: 20px; color: var(--vp-c-white); background: var(--vp-c-brand-3); font-size: 16px; }
