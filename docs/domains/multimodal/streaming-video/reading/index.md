@@ -104,6 +104,27 @@ outline: false
       </div>
     </div>
   </section>
+  <div class="bridge"><strong>第三阶段 · 从减少输入冗余到复用计算</strong>先分开测 ViT 编码和 LLM Prefill 的耗时。即使复用了视觉特征，送给 LLM 的序列也未必变短。</div>
+  <section class="branch delta">
+    <a class="paper" href="./stc.html"><b>STC <small>2025.12 ↗</small></b><span>ViT 里少重算，LLM 前少输入。两步都不需要额外训练。</span></a>
+    <div class="fork">
+      <div class="branch">
+        <strong>Cacher · 哪些 Token 需要重算？</strong>
+        <div class="twigs">
+          <div><b>比较</b>当前帧与参考帧同位置的 Key，变化大的位置重算，静态位置复用缓存。</div>
+          <div><b>例子</b>100 个位置只重算 25 个 Query，仍能看全部 100 个位置，输出仍有 100 个 Token。</div>
+        </div>
+      </div>
+      <div class="branch">
+        <strong>Pruner · 哪些 Token 值得送进 LLM？</strong>
+        <div class="twigs">
+          <div><b>比较</b>分别算到历史均值和当前帧均值的余弦距离，加权后取 Top-K。剪掉 70%，100 个只送 30 个。</div>
+          <div><b>局限</b>偏离均值不等于刚刚出现。一直在场的人脸和刚举起的咖啡杯都可能得高分。</div>
+        </div>
+      </div>
+    </div>
+    <div class="twigs"><div><b>后续思考</b>能否用强化学习来选择 Token、做剪枝，而不只依赖手工距离规则？</div></div>
+  </section>
   <div class="fork questions">
     <section class="branch">
       <a class="paper" href="../rl-post-training.html#codec-opsd"><b>变化大就值得看吗？ ↗</b><span>树叶晃动可能比交通灯变色更显眼，但对任务未必更重要。</span></a>

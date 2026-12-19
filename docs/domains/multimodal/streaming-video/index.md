@@ -74,7 +74,7 @@ Video → Selection → Sparse ViT → LLM
 
 代表工作：
 
-- [STC — CVPR 2026](https://arxiv.org/abs/2512.00891) · [在读笔记](./reading/stc)
+- [STC — CVPR 2026](https://arxiv.org/abs/2512.00891) · [精读笔记](./reading/stc)
 - [Mage-VL — 2026.07](https://arxiv.org/abs/2607.24904)
 - [StreamViT-Prune — 2026.12](https://arxiv.org/abs/2612.05508)
 
