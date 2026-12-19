@@ -39,6 +39,9 @@ const papers: Paper[] = [
   { name: 'Mage-VL', month: '2026.07', path: 'streaming-video/reading/mage-vl.html', steps: {
     patches: '保留动态块', vision: 'Mage-ViT', memory: '累积感知记忆', response: '独立 Gate 触发',
   } },
+  { name: 'ObjectStream', month: '2026.07', path: 'streaming-video/reading/objectstream.html', steps: {
+    memory: '实体、变化、当下',
+  } },
   { name: 'LLaVA-OV-2.5', month: '2026.11', path: 'lmms-lab/llava-onevision-2-5.html', steps: {
     sampling: '每秒局部窗口', patches: 'I / P 画布', memory: '问答记忆回写', response: 'LLM 预测控制词',
   } },

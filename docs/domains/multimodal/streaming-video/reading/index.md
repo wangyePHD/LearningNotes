@@ -157,6 +157,16 @@ import StreamingPaperTimeline from '../../../../.vitepress/components/StreamingP
       </div>
     </div>
   </section>
+  <div class="bridge"><strong>第四阶段 · 视觉记忆按什么单位组织？</strong>STC 给 Token 打分，CoTAC 按内容类型管理。能否把同一个物体在不同时间的观测串起来？</div>
+  <section class="branch delta">
+    <a class="paper" href="./objectstream.html"><b>ObjectStream <small>2026.07 ↗</small></b><span>实体、变化、当下：以物体为中心保存视觉证据。</span></a>
+    <div class="twigs">
+      <div><b>空间 · LOAM</b>显著块按空间连通性聚成候选物体，跨帧匹配后，每条轨迹独立选代表 Token。</div>
+      <div><b>时序 · OCTR</b>同一物体变化突然增大时，额外保留事件附近的原始 Token，记住杯子被拿起的瞬间。</div>
+      <div><b>窗口 · RVGW</b>在线实验完整保留最近 8 帧，回答杯子现在在哪里。</div>
+      <div><b>证据</b>相比 Qwen2.5-VL-7B，实时感知 +10.0 个点；相比 Patch Top-K，表 4 得分只高 0.5 个点，首 Token 延迟从 16.223 秒降到 6.697 秒。</div>
+    </div>
+  </section>
   <div class="fork questions">
     <section class="branch">
       <a class="paper" href="../rl-post-training.html#codec-opsd"><b>变化大就值得看吗？ ↗</b><span>树叶晃动可能比交通灯变色更显眼，但对任务未必更重要。</span></a>
