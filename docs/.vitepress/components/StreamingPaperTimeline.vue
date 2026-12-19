@@ -33,6 +33,9 @@ const papers: Paper[] = [
   { name: 'CoPE-VideoLM', month: '2026.02', path: 'streaming-video/reading/cope-videolm.html', steps: {
     sampling: '融合连续 P 帧', vision: '编码为 Δ-Token',
   } },
+  { name: 'StreamPro', month: '2026.05', path: 'streaming-video/reading/streampro.html', steps: {
+    response: '单次匹配＋序列评分',
+  } },
   { name: 'LLaVA-OV-2', month: '2026.05', path: 'lmms-lab/llava-onevision-2.html', steps: {
     sampling: '按比特开销分段', patches: '相邻块拼画布',
   } },
@@ -44,6 +47,9 @@ const papers: Paper[] = [
   } },
   { name: 'SVMemAgent', month: '2026.09', path: 'streaming-video/reading/svmemagent.html', steps: {
     memory: 'GRPO 学习帧替换',
+  } },
+  { name: 'TurnWise', month: '2026.11', path: 'streaming-video/reading/turnwise.html', steps: {
+    response: '逐轮分配信用',
   } },
   { name: 'LLaVA-OV-2.5', month: '2026.11', path: 'lmms-lab/llava-onevision-2-5.html', steps: {
     sampling: '每秒局部窗口', patches: 'I / P 画布', memory: '问答记忆回写', response: 'LLM 预测控制词',

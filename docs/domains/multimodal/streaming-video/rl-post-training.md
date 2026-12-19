@@ -283,7 +283,7 @@ Historical Observations
 
 ### 6. StreamPro ⭐⭐⭐⭐⭐
 
-**2026.05｜[Reinforcement Learning with Multi-Grained Rewards for Proactive Streaming Video Understanding](https://arxiv.org/abs/2605.16381)**
+**2026.05｜[Reinforcement Learning with Multi-Grained Rewards for Proactive Streaming Video Understanding](https://arxiv.org/abs/2605.16381)** ｜ [速读笔记：怎样给整段交互打分？](./reading/streampro)
 
 #### 动机
 
@@ -329,7 +329,7 @@ t5 人离开     → Silence
 
 ### 7. TurnWise ⭐⭐⭐⭐⭐
 
-**2026.11｜[Turns Matter: Advancing Streaming Video RL via Turn-Level Credit](https://arxiv.org/abs/2611.06728)**
+**2026.11｜[Turns Matter: Advancing Streaming Video RL via Turn-Level Credit](https://arxiv.org/abs/2611.06728)** ｜ [速读笔记：为什么扣了分还会强化重复回答？](./reading/turnwise#credit)
 
 如果你从 RL 算法本身的角度研究，这篇尤其值得关注。
 

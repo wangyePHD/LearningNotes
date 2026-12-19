@@ -208,6 +208,25 @@ import StreamingPaperTimeline from '../../../../.vitepress/components/StreamingP
       </div>
     </div>
   </section>
+  <div class="bridge"><strong>从记忆策略到响应策略</strong>SVMemAgent 的 Rollout 是一串记忆更新；下面两篇的 Rollout 是一串沉默和回答。一次答对、一次重复，该怎么学？</div>
+  <div class="fork">
+    <section class="branch">
+      <a class="paper" href="./streampro.html"><b>StreamPro <small>2026.05 ↗</small></b><span>Reward：整段交互应该得几分？</span></a>
+      <div class="twigs">
+        <div><b>单次匹配</b>时机和语义取平均，多报、漏报都扣分。</div>
+        <div><b>整段质量</b>看回答粒度、顺序和关键事件覆盖。多粒度评分最终汇成轨迹分数。</div>
+        <div><b>证据</b>4B 模型在 StreamPro-Bench 上从 SFT 的 19.8 提升到 GRPO 的 32.8。</div>
+      </div>
+    </section>
+    <section class="branch">
+      <a class="paper" href="./turnwise.html"><b>TurnWise <small>2026.11 ↗</small></b><span>Advantage：应该把功劳分给哪一轮？</span></a>
+      <div class="twigs">
+        <div><b>问题</b>第 3 秒答对，第 4 秒重复。整条轨迹高于均分，重复提醒也可能被奖励。</div>
+        <div><b>逐轮比较</b>总分 8，若从第 4 秒起沉默能得 10。用剩余收益 −2 做同轮组内比较。</div>
+        <div><b>权重</b>先在轮内平均，再跨轮平均，避免长回答压过沉默决策。</div>
+      </div>
+    </section>
+  </div>
   <div class="fork questions">
     <section class="branch">
       <a class="paper" href="../rl-post-training.html#codec-opsd"><b>变化大就值得看吗？ ↗</b><span>树叶晃动可能比交通灯变色更显眼，但对任务未必更重要。</span></a>
