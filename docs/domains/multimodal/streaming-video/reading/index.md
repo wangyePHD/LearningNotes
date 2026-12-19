@@ -167,6 +167,27 @@ import StreamingPaperTimeline from '../../../../.vitepress/components/StreamingP
       <div><b>证据</b>相比 Qwen2.5-VL-7B，实时感知 +10.0 个点；相比 Patch Top-K，表 4 得分只高 0.5 个点，首 Token 延迟从 16.223 秒降到 6.697 秒。</div>
     </div>
   </section>
+  <div class="bridge"><strong>历史特征用来复用，还是用来判断新颖性？</strong>STC-Cacher 用缓存补回静态位置。SVP 担心旧特征已经过时，用历史做比较，让冗余块退出后续计算。</div>
+  <section class="branch delta">
+    <a class="paper" href="./streamvit-prune.html"><b>StreamViT-Prune <small>2026.12 ↗</small></b><span>ViT 内渐进剪枝，Projector 后按空间位置聚合。</span></a>
+    <div class="fork">
+      <div class="branch">
+        <strong>视觉编码 · 谁继续计算？</strong>
+        <div class="twigs">
+          <div><b>看重要性</b>其他 Token 有多关注它？从第 13 层起，每隔 4 层剪一次。</div>
+          <div><b>看新颖性</b>与近两帧保留的最相似 Token 比，而非 STC-Pruner 的历史均值。一直在场的人脸可以重要但不新颖。</div>
+        </div>
+      </div>
+      <div class="branch">
+        <strong>LLM 输入 · 怎样保留空间覆盖？</strong>
+        <div class="twigs">
+          <div><b>80 → 20</b>先给每个非空区域一个名额，剩余名额按重要性分配，区域内加权池化。</div>
+          <div><b>与 TileStream 对照</b>TileStream 在 ViT 前合并 RGB 区域，SVP 在投影之后聚合幸存的特征。</div>
+        </div>
+      </div>
+    </div>
+    <div class="twigs"><div><b>证据</b>表 3 的 10% 保留设置下，相比 STC，流式平均分 52.6 → 56.6，四帧 ViT 延迟 29.8 → 28.0 ms，但 GFLOPs 更高。</div></div>
+  </section>
   <div class="fork questions">
     <section class="branch">
       <a class="paper" href="../rl-post-training.html#codec-opsd"><b>变化大就值得看吗？ ↗</b><span>树叶晃动可能比交通灯变色更显眼，但对任务未必更重要。</span></a>

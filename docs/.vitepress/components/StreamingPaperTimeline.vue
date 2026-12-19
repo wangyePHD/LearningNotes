@@ -48,6 +48,9 @@ const papers: Paper[] = [
   { name: 'CoTAC', month: '2026.12', path: 'streaming-video/reading/cotac.html', steps: {
     sampling: '按比特开销采样', pruning: '三类 Token 分选', memory: '分类压缩 KV',
   } },
+  { name: 'StreamViT-Prune', month: '2026.12', path: 'streaming-video/reading/streamvit-prune.html', steps: {
+    vision: 'ViT 内渐进剪枝', pruning: '空间感知加权池化',
+  } },
   { name: 'TileStream', month: '2026.12', path: 'lmms-lab/tilestream.html', steps: {
     patches: '合并再缩放', response: '沉默或速率档位',
   } },
