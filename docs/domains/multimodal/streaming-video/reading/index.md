@@ -5,12 +5,23 @@ pageClass: streaming-overview
 ---
 
 <script setup>
+import { withBase } from 'vitepress'
 import StreamingPaperTimeline from '../../../../.vitepress/components/StreamingPaperTimeline.vue'
 </script>
 
 # 流式视频理解 · 论文精读 Overview
 
-[返回专题概览](../) ｜ [LMMs-Lab · 四项工作路线图](../../lmms-lab/)
+[返回专题概览](../) ｜ [LMMs-Lab · 四项工作路线图](../../lmms-lab/) ｜ [全链路时间轴](#pipeline) ｜ [已读论文脑图](#mindmap)
+
+## 流式视频理解 · AR 与 dLLM 研究版图 {#ar-vs-dllm}
+
+左侧对比 9 个研究维度的样本数，右侧逐行列出对应工作。蓝色代表 AR，绿色代表 dLLM，橙色突出强化学习与同策略蒸馏。
+
+<a :href="withBase('/streaming-ar-dllm.png')" target="_blank" rel="noopener"><img :src="withBase('/streaming-ar-dllm.png')" alt="AR 与 dLLM 流式视频理解研究版图：本轮在自适应感知、视觉 Token 剪枝、强化学习和同策略蒸馏四个维度未检出对应的 dLLM 工作。点击查看高清图。" /></a>
+
+<a :href="withBase('/streaming-ar-dllm.pdf')" target="_blank" rel="noopener">投屏版 PDF（点击论文名打开原文）</a> ｜ <a :href="withBase('/streaming-ar-dllm.png')" download>下载高清 PNG（3200 × 1800）</a>
+
+**统计口径（2026.12.19）**：本轮调研收录 16 项 AR 工作和 2 篇使用 dLLM 生成答案的论文，不是全领域总数。同一工作可覆盖多个维度，**0 表示本轮未检出，不代表无人研究**。[StreamDLM](https://arxiv.org/abs/2611.38688) 面向通用流式视频理解；[CoDiCount](https://arxiv.org/abs/2611.34657) 的流式验证限于前缀计数；[STRIDE](https://arxiv.org/abs/2603.27593) 的扩散模块只预测何时发言，不计入 dLLM 回答生成。
 
 <!-- 每次用户确认读完并要求归档时，同步更新本页：把新工作接到它回应的问题上，保留方法、与已读工作的区别、关键证据和适用边界。只收已读，不提前列待读论文。 -->
 
