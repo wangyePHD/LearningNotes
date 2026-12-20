@@ -485,7 +485,7 @@ Video-Coder 认为直接生成结构精确、运动合理、视觉逼真的视�
 
 ![Video-Coder 数据构建流程](./assets/video-coder/fig-2.png)
 
-[查看高清原图](./assets/video-coder/fig-2.png)
+[查看高清原图](https://arxiv.org/html/2611.09894v2/data_curate.png)
 
 这张图非常重要，因为它基本上回答了我们未来如果要做 Diffusion World Coder，训练数据应该从哪里来的问题。
 
