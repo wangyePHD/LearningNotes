@@ -7,6 +7,7 @@ import { researchRoute } from './lib/research-direction.mjs'
 const sections = [
   { dir: 'research-map', title: '科研地图', overview: '全局脑图' },
   { dir: 'domains/video', title: '视频生成与理解', overview: '领域概览与路线图' },
+  { dir: 'domains/code-to-word', title: 'Code to Word', overview: 'Overview' },
   {
     dir: 'domains/vision',
     title: '图像与计算机视觉',
@@ -148,6 +149,7 @@ export default defineConfig({
         items: [
           { text: '科研地图 · 全局脑图', link: '/research-map/' },
           { text: '视频模型 (Video Intelligence)', link: '/domains/video/' },
+          { text: 'Code to Word', link: '/domains/code-to-word/' },
           { text: '图像与视觉 (CV & Image)', link: '/domains/vision/' },
           { text: '语言与推理 (LLM & Reasoning)', link: '/domains/llm/' },
           { text: '扩散语言模型（dLLM）', link: '/domains/llm/dllm/' },
