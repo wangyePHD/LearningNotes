@@ -2,7 +2,7 @@
 
 [← 语言模型与推理](/domains/llm/) · [全局科研地图](/research-map/) · [论文精读 Overview · 脑图](./reading/)
 
-**推理专区**　[Flash-dLLM 源码阅读](./flash-dllm.md)
+**推理专区**　[第一章：Vanilla LLaDA 原始解码算法](./llada-generate.md) · [Flash-dLLM 源码阅读](./flash-dllm.md)
 
 **Coding dLLM**　[逐篇阅读 · 6 篇必读 + 4 篇选读](./coding-reading.md) · [第一篇：DiffuCoder](./diffucoder.md) · [按主题查阅](./coding-00-map.md)
 
