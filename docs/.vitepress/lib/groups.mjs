@@ -2,7 +2,7 @@
 // 笔记在 frontmatter 里用 group 字段归入某一组；没写 group 的笔记排在所有分组之前。
 export const GROUP_ORDER = {
   'domains/llm': ['推理与强化学习', '后训练方法与评测', '模型与架构', '智能体 RL'],
-  'domains/llm/dllm': ['Coding dLLM · 逐篇阅读', 'Coding dLLM 专题'],
+  'domains/llm/dllm': ['推理专区', 'Coding dLLM · 逐篇阅读', 'Coding dLLM 专题'],
   'domains/vision': ['基模精读', '可控生成与训练方法', '训练配方与总览'],
   'domains/vision/image-rl-posttraining': ['算法篇', '模型 RL 篇'],
   'domains/rl-aigc': ['阅读主线与总览', '奖励体系与复合奖励', '前向无似然优化'],
