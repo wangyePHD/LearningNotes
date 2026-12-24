@@ -3,6 +3,7 @@ type: method
 tags: ['LLM', 'Diffusion', 'Efficiency']
 status: reading
 group: '推理专区'
+title: '01. Vanilla LLaDA 原始解码算法'
 summary: 'Vanilla LLaDA 是先确定每一轮需要解码多少个 Token，再根据置信度决定解码哪些位置。'
 ---
 
