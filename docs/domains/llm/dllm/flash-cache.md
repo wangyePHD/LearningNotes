@@ -9,7 +9,7 @@ related: ['/domains/llm/dllm/flash-dllm']
 
 # Flash-Cache：第一轮与第二轮
 
-[← dLLM 专区](./) · [Flash-dLLM 源码阅读](./flash-dllm.md) · [官方源码 · a667345](https://github.com/VILA-Lab/Flash-dLLM/tree/a667345f5746bb74f060c87bae5997fc3de9710c/llada)
+[← dLLM 专区](./) · [Flash-dLLM 源码阅读](./flash-dllm.md) · [下一篇：Flash-Verify →](./flash-verify.md) · [官方源码 · a667345](https://github.com/VILA-Lab/Flash-dLLM/tree/a667345f5746bb74f060c87bae5997fc3de9710c/llada)
 
 配置来自官方 `eval_gsm8k.sh` 的 Flash-Cache 路径：`gen_length=512, block_length=16, track_num=4, mask_num=4, threshold=0.9, verify=False`。`block_m=16`；`block_n=128` 是 KV 方向的分块大小，和每轮 Query 行数无关。假设 Prompt 长 850，EOS 填充后 `max_length=1408`。
 

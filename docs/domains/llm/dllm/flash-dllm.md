@@ -252,6 +252,8 @@ tl.store(V + offs_k + HALF, acc_v2, mask=q_mask[:, None])
 
 ## 六、Flash-Verify：怎样一次生成更多 Token？
 
+> 用「十五个苹果」看懂草稿行和复核行：[Flash-Verify：一次 Forward 怎样复核多个草稿词？](./flash-verify.md)
+
 ### 第一步：直接提交（Direct Commit）
 
 换一个例子。活动窗口有 16 个 Mask，下面只展示其中 8 个，按原文位置排列：
