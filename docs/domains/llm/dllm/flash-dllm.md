@@ -80,6 +80,8 @@ eval_gsm8k.sh
 
 ## 五、Flash-Cache：为什么可以减少计算？ {#flash-cache}
 
+> 按第一轮、第二轮梳理的流程与具体数字见 [Flash-Cache：第一轮与第二轮](./flash-cache.md)。
+
 **局部更新，全局读取。** Vanilla LLaDA 每轮把完整序列 `x` 送进 Transformer。Flash 先选出本轮要更新的位置，只把这些位置的 Token ID 打包成 `x_query`。每层用它们算出新的 Q、K、V，把 K、V 写回原地址，再让这些 Q 读取该请求的整段 KV。
 
 为什么不能一直用旧 KV？假设位置 858 刚从 Mask 变成了一个词。写入 `x[858]` 改变了 Token ID，但持久缓存里还是此前根据 Mask 算出的 KV。其他位置即使词值不变，也可能在双向 Attention 中读到这个新词，进而改变后续层的 KV。**只刷新部分位置能省计算，但复用旧 KV 会引入近似误差。**
