@@ -20,7 +20,7 @@ $$
 T_{\text{total}}=\sum_{t=1}^{N_{\text{iter}}}T_{\text{iteration}}^{(t)}
 $$
 
-- **Flash-Cache** 降低单轮成本：只更新一部分位置，其余位置复用历史 KV。
+- **[Flash-Cache](#flash-cache)** 降低单轮成本：只更新一部分位置，其余位置复用历史 KV。
 - **Flash-Verify** 争取减少迭代次数：直接提交高置信度词后，再验证剩余草稿，尝试一次多提交几个词。验证本身需要额外一次前向，能否提速取决于省下的迭代是否抵得过这次开销。
 - **连续批处理** 处理不同请求的进度差异：一个请求结束，就把下一道题放进空出的槽位，不等整批同时结束。
 
@@ -78,17 +78,118 @@ eval_gsm8k.sh
 
 只有 A、C、F 三个位置的 Token ID 发生了变化。但如果下一轮仍将整个序列送进 Transformer，另外九个位置也要重新执行归一化、QKV 投影、Attention 和 FFN。能不能只算一部分？
 
-## 五、Flash-Cache：为什么可以减少计算？
+## 五、Flash-Cache：为什么可以减少计算？ {#flash-cache}
 
-### 为什么不能照搬自回归模型的 KV Cache？
+**局部更新，全局读取。** Vanilla LLaDA 每轮把完整序列 `x` 送进 Transformer。Flash 先选出本轮要更新的位置，只把这些位置的 Token ID 打包成 `x_query`。每层用它们算出新的 Q、K、V，把 K、V 写回原地址，再让这些 Q 读取该请求的整段 KV。
 
-因果注意力下，新增 D 时，A、B、C 看不到 D，原有表示可以精确复用。LLaDA 的双向注意力允许 A、B、C 看到 D，D 从 Mask 变成具体词之后，其他位置的隐藏状态也可能改变，进而改变后续层的 K 和 V。
+为什么不能一直用旧 KV？假设位置 858 刚从 Mask 变成了一个词。写入 `x[858]` 改变了 Token ID，但持久缓存里还是此前根据 Mask 算出的 KV。其他位置即使词值不变，也可能在双向 Attention 中读到这个新词，进而改变后续层的 KV。**只刷新部分位置能省计算，但复用旧 KV 会引入近似误差。**
 
-**Token ID 没变，不代表深层 KV 没变。** Flash 只更新部分位置，暂时复用其余位置的 KV，因此存在缓存过期带来的近似误差。
+### 第一轮：`x_query` 里到底装了什么？
 
-### 哪些位置参与本轮更新？
+沿用两个槽位的例子：Prompt 分别长 850、720，`gen_length=512`，`block_m=16`，`block_n=128`。先看 [generate.py:76–133](https://github.com/VILA-Lab/Flash-dLLM/blob/a667345f5746bb74f060c87bae5997fc3de9710c/llada/generate.py#L76-L133)。`x` 最初是一个全为 Mask 的一维 Tensor。槽 0 写入前 850 个 Prompt Token，再将末尾 46 个位置填为 EOS，中间自然留下 512 个 Mask。
 
-以 `block_length=16, track_num=4, mask_num=4` 为例。新请求第一次进入时，需要覆盖完整有效 KV 区域；下面是后续常规迭代、窗口足够时的布局。
+```text
+槽 0 的物理地址   0              850        866             1362     1408
+                 | Prompt × 850 | Mask × 16 | 其余 Mask × 496 | EOS × 46 |
+首次查询类型      |    Tracked   |  Masked   |          Tracked          |
+```
+
+`max_length=1408` 是每个槽位的存储跨度；`seqlen_k[j]` 是该请求实际读取的、按 128 对齐的 KV 长度。`num_decoded[j]` 初始等于 Prompt 长度。`full_pos[j]` 存的是全局物理地址，初始按原文顺序排列。
+
+```python
+# generate.py:125–133，首次装入请求
+query_masked_pos.append(
+    full_pos[j, num_decoded[j] : num_decoded[j] + block_m],
+)
+query_tracked_pos.append(
+    torch.cat([
+        full_pos[j, : num_decoded[j]],
+        full_pos[j, num_decoded[j] + block_m : seqlen_k[j]]
+    ], dim=0)
+)
+```
+
+两个列表装的都是**地址**。`Masked` 是本轮要选词的 16 个位置；`Tracked` 是本轮也要计算表示、写入 KV，但不直接选词的位置。第一轮缓存为空，不能跳过其余位置。未来 Mask 也能参与双向 Attention，只是不能在本轮直接提交。
+
+| 槽位 | Masked 地址（左闭右开） | Tracked 地址（左闭右开） | 首次查询行数 |
+|---|---|---|---:|
+| 0 | `[850, 866)` | `[0, 850)`、`[866, 1408)` | 16 + 1392 = 1408 |
+| 1 | `[2128, 2144)` | `[1408, 2128)`、`[2144, 2688)` | 16 + 1264 = 1280 |
+
+[generate.py:167–168](https://github.com/VILA-Lab/Flash-dLLM/blob/a667345f5746bb74f060c87bae5997fc3de9710c/llada/generate.py#L167-L168) 先拼地址，再按地址取词：
+
+```python
+query_pos_flat = torch.cat(query_masked_pos + query_tracked_pos, dim=0)
+x_query = x[query_pos_flat].unsqueeze(0)
+```
+
+```text
+x 的物理存储     [槽 0：1408 个位置][槽 1：1408 个位置]           shape [2816]
+x_query 的顺序   [M₀：16][M₁：16][T₀：1392][T₁：1264]           shape [1, 2688]
+```
+
+所以 `x_query` 不是 Attention 里的 Q，而是**这一轮送入模型的 Token ID**。两个请求的活动 Mask 都排在最前面，便于取出对应的 logits。Block Table 记录每个查询块属于哪个槽位、应读取哪段 KV，两个问题不会互相做 Attention。
+
+### 第一轮前向：谁对谁算分，下一轮用谁的分数？
+
+只看槽 0。第一次普通前向有 1408 个 Query，但**给历史位置打分的只有当前 16 个 Mask Query**。它们各自与槽 0 的 1408 个 Key 做点积。比如第一个 Mask 在物理位置 850，它对位置 100 的打分就是这一层、这个 Head 上的 `Q[850] · K[100]`，这里的下标指原文位置。
+
+[flash_cache_triton.py:151–160](https://github.com/VILA-Lab/Flash-dLLM/blob/a667345f5746bb74f060c87bae5997fc3de9710c/llada/flash_cache_triton.py#L151-L160) 的执行顺序是：
+
+```python
+qk = tl.dot(q, k)
+# 省略边界处理和地址计算
+# tl.store(...) 将 qk 写入 S
+qk = qk * softmax_scale
+```
+
+`S` 保存的是**缩放、Softmax 之前的 QK 点积**，不是词表概率，也不是归一化的注意力权重。沿着位置 100 这一列看，每个活动 Mask、每个 Head 都给它一个分数。
+
+```python
+# flash_cache_triton.py:614–615
+if block_idx > 1:
+    attn_scores += S.mean((0, 1)).view(-1)
+```
+
+这里的「每层」是**一次 `model()` 内部依次经过的 32 层 Transformer**。每层有自己的 Q 和 K。32 层都正常计算 Attention，但只有层编号 2–31 的分数参与这次统计。
+
+```text
+S：[16 个活动 Mask, 32 个 Head, 2 个槽位, 1408 个 Key 位置]
+   → 对 Mask 和 Head 求平均：[2, 1408]
+   → 按物理地址展平：[2816]
+   → 跨层累加：每个位置得到一个 attn_scores 值
+```
+
+`attn_scores[100]` 回答的是「这一轮的 Mask 有多关注位置 100」，不是「位置 100 的 KV 已经过期多少」。作者用前者估计下一轮的刷新价值。排好下一轮查询后，[第 469 行](https://github.com/VILA-Lab/Flash-dLLM/blob/a667345f5746bb74f060c87bae5997fc3de9710c/llada/generate.py#L469) 会把分数清零，所以上面是跨层累加，不是跨轮累加。
+
+### 从第一轮到第二轮：853 个已解码位置，怎么选出 64 个？
+
+假设槽 0 在第一轮直接提交了位置 855、850，验证又追加了位置 858。此时 `num_decoded[0] = 850 + 2 + 1 = 853`。`x` 仍按原文顺序存放，变的是 `full_pos` 里的地址顺序：
+
+```text
+full_pos[0]  [0, 1, …, 849 | 855, 850 | 858] [其余待解码位置 …]
+              850 个 Prompt    直接提交   验证追加 ↑
+                                             顺位 853，下一段开始
+```
+
+看 [generate.py:363–381](https://github.com/VILA-Lab/Flash-dLLM/blob/a667345f5746bb74f060c87bae5997fc3de9710c/llada/generate.py#L363-L381)。开启 `verify=True` 时，执行到这里的 `keep_num` 已经是**验证追加数**，本例为 1，而不是本轮总提交数 3。
+
+```python
+decoded_ranks = attn_scores[full_pos[j, : num_decoded[j] - keep_num]].sort(dim=0, descending=False).indices
+full_pos[j, : num_decoded[j] - keep_num] = full_pos[j, : num_decoded[j] - keep_num][decoded_ranks]
+```
+
+先用物理地址查分，再把前 `853 − 1 = 852` 个地址按分数升序排列。最后的 858 不参与排序。`track_num=4`、`block_m=16`，所以历史预算是 64，从已解码区域尾部取 `full_pos[0, 789:853]`：
+
+```text
+解码顺位       0 … 788       789 … 851        852
+             [低分 789 个]  [高分 63 个]  [验证追加的 858]
+                复用旧 KV    └────── 下一轮刷新 64 个 ──────┘
+```
+
+**顺位 852 存的是物理地址 858。** 刷新时要写回缓存的第 858 行，而不是第 852 行。直接提交的 855、850 和 Prompt 一起竞争前 63 个名额，并不保证入选。
+
+接下来，`mask_num=4` 决定了未解码侧的范围。把上面的历史选择与未解码侧放在一起，就是下一轮普通前向的查询布局：
 
 ```text
             已解码区域                  未解码区域
@@ -103,9 +204,20 @@ eval_gsm8k.sh
 - `query_tracked_pos`：最多 64 个历史位置和 48 个未来位置，更新表示，不参加本轮直接选词。
 - 其余位置不作为本轮 Query，但它们的 KV 仍可被读取。
 
-### 只算 128 个 Query，怎么保留完整上下文？
+### 第二轮：只算 128 个 Query，怎么保留完整上下文？
 
-忽略 Batch 和 Head 维度，假设有效 KV 长度为 1408。完整计算的 Attention 分数矩阵是 `1408 × 1408`。Flash 选择 `64 + 16 + 48 = 128` 行，更新这些位置的 KV，再用选中位置的 Q 访问整段 KV：
+本例中，[第 466–467 行](https://github.com/VILA-Lab/Flash-dLLM/blob/a667345f5746bb74f060c87bae5997fc3de9710c/llada/generate.py#L466-L467) 再次拼接查询。单看槽 0，打包顺序为 `[当前 16][历史 64][未来 48]`。沿着位置 858 看：输入取的是 `x[858]` 中刚提交的词，每层都用原始位置做 RoPE，并将该位置的新 KV 写回这一层缓存的第 858 行。
+
+```python
+# 单层示意：省略归一化、残差等细节，pos 为选中位置的物理地址
+Q_new, K_new, V_new = projection(X_selected)
+Q_new, K_new = apply_rope(Q_new, K_new, pos)
+K_cache[pos] = K_new
+V_cache[pos] = V_new
+output = attention(Q_new, K_cache, V_cache)
+```
+
+槽 0 仍保有 1408 行 KV，其中 128 行刚更新，其他行沿用旧值。只有选中的 128 个位置继续经过这一层的 FFN。忽略 Batch 和 Head 维度，Attention 分数矩阵由 `1408 × 1408` 变为：
 
 $$
 Q_{\text{selected}}K_{\text{cache}}^\top
@@ -113,6 +225,28 @@ Q_{\text{selected}}K_{\text{cache}}^\top
 $$
 
 在这个例子中，Attention 分数矩阵的元素数量降到原来的 `1/11`。选中位置以外的 FFN 等计算也省掉了。但 KV 读取、验证、首次预填充和调度仍有成本，不能据此推断端到端加速 11 倍。
+
+### Triton 还省掉了哪些显存读写？
+
+上面的伪代码把投影、RoPE、缓存写入分开写，便于理解。若分别启动 Kernel，中间结果就需要写到 GPU 显存（HBM），再由下一个 Kernel 读回来。Flash 把这三步合并到 [`_flash_qkv_proj_cache_fwd`](https://github.com/VILA-Lab/Flash-dLLM/blob/a667345f5746bb74f060c87bae5997fc3de9710c/llada/flash_cache_triton.py#L16-L100) 中。
+
+```text
+分开执行：投影 → 写回/读出中间结果 → RoPE → 写回/读出中间结果 → 写入 KV Cache
+融合执行：在片上完成投影和 RoPE → 按原始地址直接写入 KV Cache
+```
+
+```python
+# flash_cache_triton.py:49、97–100。pos 是原始位置，不是打包顺序。
+offs_k = pos[:, None] * D_MODEL + offs_h[None, :]
+tl.store(K + offs_k, rk1, mask=q_mask[:, None])
+tl.store(K + offs_k + HALF, rk2, mask=q_mask[:, None])
+tl.store(V + offs_k, acc_v1, mask=q_mask[:, None])
+tl.store(V + offs_k + HALF, acc_v2, mask=q_mask[:, None])
+```
+
+后续 Attention 仍由[单独的 Kernel](https://github.com/VILA-Lab/Flash-dLLM/blob/a667345f5746bb74f060c87bae5997fc3de9710c/llada/flash_cache_triton.py#L561-L607) 执行。论文 §2.2 报告融合优化在 RTX 3090 上带来 1.37× 加速，这是作者的测量结果，不是本地 H800 的实测值。
+
+**选择性刷新减少参与重算的位置数；算子融合减少这些位置在投影、RoPE 和缓存写入之间的显存读写。**
 
 ## 六、Flash-Verify：怎样一次生成更多 Token？
 
